@@ -25,7 +25,7 @@ const nav=[
  ["debts","Công nợ","HandCoins","orange","Khoản phải thu và phải trả"],
  ["installments","Trả góp","CreditCard","violet","Theo dõi các kỳ thanh toán"],
  ["bills","Hóa đơn định kỳ","CalendarDays","blue","Lịch thanh toán và nhắc hạn"],
- ["savings","Quỹ tiết kiệm","PiggyBank","green","Mục tiêu và tích lũy"], ["assets","Tài sản","Building2","blue","Theo dõi tài sản gia đình"], ["calendar","Lịch gia đình","CalendarHeart","violet","Sự kiện và nhắc việc"]
+ ["savings","Quỹ tiết kiệm","PiggyBank","green","Mục tiêu và tích lũy"], ["assets","Tài sản","Building2","blue","Theo dõi tài sản gia đình"], ["calendar","Lịch gia đình","CalendarHeart","violet","Sự kiện và nhắc việc"], ["activity","Nhật ký hoạt động","History","blue","Lịch sử thao tác trong gia đình"]
 ];
 const glyph=(i,color)=>`<span class="glyph ${color}">${I(i,23)}</span>`;
 const categories=[
@@ -65,7 +65,7 @@ const canWrite=()=>myRole()!=="viewer";
 const roleLabel=r=>({owner:"Chủ gia đình",admin:"Quản trị viên",member:"Thành viên",viewer:"Chỉ xem"}[r]||"Thành viên");
 const displayName=()=>session.user.user_metadata?.display_name||session.user.email?.split("@")[0]||"Bạn";
 const titleFor=t=>nav.find(n=>n[0]===t)?.[1];
-const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",members:"Thành viên gia đình",debts:"Công nợ",installments:"Trả góp",bills:"Hóa đơn định kỳ",savings:"Quỹ tiết kiệm",assets:"Tài sản gia đình",calendar:"Lịch gia đình"};
+const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",members:"Thành viên gia đình",debts:"Công nợ",installments:"Trả góp",bills:"Hóa đơn định kỳ",savings:"Quỹ tiết kiệm",assets:"Tài sản gia đình",calendar:"Lịch gia đình",activity:"Nhật ký hoạt động"};
 const go=t=>{tab=t;appView();window.scrollTo(0,0)};
 const creatorName=id=>members.find(m=>m.user_id===id)?.display_name||"Không xác định";
 const performerName=t=>members.find(m=>m.user_id===(t.performed_by_user_id||t.created_by))?.display_name||"Không xác định";
@@ -134,7 +134,7 @@ function ensureRealtime(familyId){
  if(realtimeChannel&&realtimeFamilyId===familyId)return;
  stopRealtime();realtimeFamilyId=familyId;
  const channel=db.channel("family-sync:"+familyId);
- const tables=["transactions","budgets","wallets","categories","cherry_avatars","debts","family_members","family_invites","cherry_notifications","debt_payments","installment_plans","installment_payments","recurring_bills","recurring_bill_payments","savings_goals","savings_goal_entries","family_assets","family_events"];
+ const tables=["transactions","budgets","wallets","categories","cherry_avatars","debts","family_members","family_invites","cherry_notifications","debt_payments","installment_plans","installment_payments","recurring_bills","recurring_bill_payments","savings_goals","savings_goal_entries","family_assets","family_events","activity_logs"];
  for(const table of tables){
   for(const event of ["INSERT","UPDATE"]){
    channel.on("postgres_changes",{event,schema:"public",table,filter:"family_id=eq."+familyId},()=>scheduleLiveRefresh(250));
@@ -439,7 +439,7 @@ function appView(){
   else if(tab==="debts")debtPage();
   else if(tab==="installments")installmentPage();
   else if(tab==="bills")billPage();
-  else if(tab==="savings")savingsPage(); else if(tab==="assets")assetsPage(); else if(tab==="calendar")calendarPage();
+  else if(tab==="savings")savingsPage(); else if(tab==="assets")assetsPage(); else if(tab==="calendar")calendarPage(); else if(tab==="activity")activityPage();
  else if(isReport)report(vt);
  else if(tab==="family"){
   page.innerHTML=`<div class="functionGrid">${[...nav.slice(1,5),["family","Sổ chung","BookOpen","green","Chi tiêu gia đình"],["personal","Sổ riêng","BookLock","violet","Chi tiêu cá nhân"],...nav.slice(6)].map(n=>quick(n,true)).join("")}</div>
@@ -552,6 +552,15 @@ function wealthOverview(vw,vt){
  const stats=months.map(m=>({m,inc:sum(vt.filter(t=>t.occurred_on?.startsWith(m)),"income"),out:sum(vt.filter(t=>t.occurred_on?.startsWith(m)),"expense")}));
  const max=Math.max(1,...stats.flatMap(x=>[x.inc,x.out]));
  return '<section class="wealthPanel"><div class="wealthHeading"><div><small>TỔNG QUAN TÀI CHÍNH</small><h3>Tài sản ròng ước tính</h3></div><span class="wealthIcon">'+I("ChartNoAxesCombined",22)+'</span></div><strong class="wealthNet '+(net>=0?"positive":"negative")+'">'+money(net)+'</strong><div class="wealthGrid"><div><small>Tiền trong ví</small><b>'+money(cash)+'</b></div><div><small>Tài sản đang sở hữu</small><b>'+money(assetTotal)+'</b></div><div><small>Khoản cho vay còn thu</small><b>'+money(receivable)+'</b></div><div><small>Nợ vay còn lại</small><b class="negative">'+money(borrowed)+'</b></div><div><small>Trả góp còn lại</small><b class="negative">'+money(installmentDebt)+'</b></div></div><small class="wealthHint">Quỹ tiết kiệm theo dõi riêng: '+money(saved)+' · Không cộng vào tài sản ròng để tránh tính trùng.</small><div class="wealthChartTitle"><b>Thu – chi 6 tháng gần đây</b><small>Đơn vị: VNĐ</small></div><div class="wealthBars">'+stats.map(x=>'<div class="wealthMonth"><div class="wealthBarPair"><i title="Thu '+money(x.inc)+'" class="wealthIncome" style="height:'+Math.max(x.inc?3:0,x.inc/max*68)+'px"></i><i title="Chi '+money(x.out)+'" class="wealthExpense" style="height:'+Math.max(x.out?3:0,x.out/max*68)+'px"></i></div><small>'+x.m.slice(5)+'/'+x.m.slice(2,4)+'</small></div>').join("")+'</div><div class="wealthLegend"><span><i class="wealthIncome"></i>Thu</span><span><i class="wealthExpense"></i>Chi</span></div></section>';
+}
+async function activityPage(){
+ const host=$("page");host.innerHTML="<section class=\"panel\"><div class=\"empty\">Đang tải nhật ký hoạt động…</div></section>";
+ try{
+  const rows=await check(db.from("activity_logs").select("*").eq("family_id",family.id).order("created_at",{ascending:false}).limit(100));
+  const labels={transactions:"Giao dịch",wallets:"Ví tiền",budgets:"Ngân sách",debts:"Công nợ",installment_plans:"Trả góp",recurring_bills:"Hóa đơn định kỳ",savings_goals:"Quỹ tiết kiệm",family_assets:"Tài sản",family_events:"Lịch gia đình",family_members:"Thành viên"};
+  const actions={create:"đã thêm",update:"đã chỉnh sửa",delete:"đã xóa"};
+  host.innerHTML="<section class=\"panel\"><div class=\"bar\"><h3>Hoạt động gần đây</h3><small>100 thao tác mới nhất</small></div>"+(rows.length?rows.map(r=>{const who=members.find(m=>m.user_id===r.actor_id)?.display_name||"Thành viên";const when=new Date(r.created_at).toLocaleString("vi-VN",{dateStyle:"short",timeStyle:"short"});return "<div class=\"activityRow\"><span class=\"activityDot\"></span><div><b>"+esc(who)+"</b> "+(actions[r.action]||"đã thao tác")+" <b>"+esc(labels[r.entity_type]||r.entity_type)+"</b><small>"+esc(when)+"</small></div></div>"}).join(""):empty("Chưa có hoạt động được ghi nhận."))+"</section>";
+ }catch(e){host.innerHTML="<section class=\"panel\">"+empty("Không tải được nhật ký hoạt động: "+(e.message||"Lỗi kết nối"))+"</section>"}
 }
 function calendarPage(){
  const rows=events.filter(e=>e.scope===scope&&(scope==="family"||e.user_id===session.user.id));
