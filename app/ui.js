@@ -60,6 +60,9 @@ const visibleTx=()=>tx.filter(t=>t.scope===scope&&(scope==="family"||t.user_id==
 const paymentsFor=id=>debtPayments.filter(p=>p.debt_id===id).sort((a,b)=>b.paid_on.localeCompare(a.paid_on)||b.created_at.localeCompare(a.created_at));
 const currentBudgets=()=>budgets.filter(b=>b.scope===scope&&b.month===month+"-01"&&(scope==="family"||b.user_id===session.user.id));
 const owner=()=>family.owner_id===session.user.id;
+const myRole=()=>members.find(m=>m.user_id===session.user.id)?.role||"member";
+const canWrite=()=>myRole()!=="viewer";
+const roleLabel=r=>({owner:"Chủ gia đình",admin:"Quản trị viên",member:"Thành viên",viewer:"Chỉ xem"}[r]||"Thành viên");
 const displayName=()=>session.user.user_metadata?.display_name||session.user.email?.split("@")[0]||"Bạn";
 const titleFor=t=>nav.find(n=>n[0]===t)?.[1];
 const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",members:"Thành viên gia đình",debts:"Công nợ",installments:"Trả góp",bills:"Hóa đơn định kỳ",savings:"Quỹ tiết kiệm",assets:"Tài sản gia đình",calendar:"Lịch gia đình"};
@@ -679,17 +682,16 @@ function report(vt){
  root.querySelectorAll("[data-month]").forEach(b=>b.onclick=()=>{month=b.dataset.month;period="month";appView()});
 }
 function familyPage(){
- const title=`<div class="familyHead">${avatar("family","familyPhoto")}<h2>${esc(family.name)}</h2><small>${members.length} thành viên</small></div>`;
+ const title=`<div class="familyHead">${avatar("family","familyPhoto")}<h2>${esc(family.name)}</h2><small>${members.length} thành viên · Vai trò: ${roleLabel(myRole())}</small></div>`;
  const row=(id,icon,label)=>`<button class="action" id="${id}">${I(icon)}${label}${I("ChevronRight",18)}</button>`;
  if(tab==="members"){
-  $("page").innerHTML=title+`<section class="panel memberList">${members.map((m,i)=>`<div class="member"><div class="glyph ${["green","pink","orange","blue"][i%4]}">${photoTag(picture("person",m.user_id))||esc((m.display_name||"T").charAt(0).toUpperCase())}</div><div><b>${esc(m.display_name||"Thành viên")}</b><small>${m.role==="owner"?"Chủ gia đình":m.role==="admin"?"Quản trị viên":"Thành viên"}</small></div></div>`).join("")}</section>${owner()?btn("Thêm thành viên","UserPlus","invite"):""}`;
+  $("page").innerHTML=title+`<section class="panel memberList">${members.map((m,i)=>`<div class="member"><div class="glyph ${["green","pink","orange","blue"][i%4]}">${photoTag(picture("person",m.user_id))||esc((m.display_name||"T").charAt(0).toUpperCase())}</div><div class="memberDetails"><b>${esc(m.display_name||"Thành viên")}</b><small>${roleLabel(m.role)}</small></div>${owner()&&m.role!=="owner"?`<select class="memberRole" aria-label="Vai trò thành viên" data-member-role="${esc(m.user_id)}"><option value="admin" ${m.role==="admin"?"selected":""}>Quản trị viên</option><option value="member" ${m.role==="member"?"selected":""}>Thành viên</option><option value="viewer" ${m.role==="viewer"?"selected":""}>Chỉ xem</option></select><button class="link danger" data-remove-member="${esc(m.user_id)}">Gỡ</button>`:""}</div>`).join("")}</section>${owner()?btn("Thêm thành viên","UserPlus","invite"):""}`;
   if(owner())$("invite").onclick=()=>openModal("invite");
+  root.querySelectorAll("[data-member-role]").forEach(sel=>sel.onchange=()=>run("roleChange",async()=>{const updated=await check(db.from("family_members").update({role:sel.value}).eq("family_id",family.id).eq("user_id",sel.dataset.memberRole).select("id"));if(!updated?.length)throw Error("Không thể cập nhật vai trò.");await load()}));
+  root.querySelectorAll("[data-remove-member]").forEach(b=>b.onclick=()=>{if(!confirm("Gỡ thành viên này khỏi gia đình?"))return;run("removeMember",async()=>{const removed=await check(db.from("family_members").delete().eq("family_id",family.id).eq("user_id",b.dataset.removeMember).select("id"));if(!removed?.length)throw Error("Không thể gỡ thành viên.");await load()})});
  }else{
   $("page").innerHTML=title+`<section class="panel actions">${row("info","House","Thông tin gia đình")}${owner()?row("familyAvatar","Pencil","Đổi ảnh gia đình"):""}${row("personalAvatar","UserRound","Đổi ảnh cá nhân")}${row("reminder","BellRing","Nhắc nhập chi tiêu lúc 21:00")}${owner()?row("invite","QrCode","Mã mời tham gia"):""}${row("members","UsersRound","Thành viên và vai trò")}${row("sync","Cloud","Đồng bộ dữ liệu")}${row("install","Smartphone","Cài đặt ứng dụng")}${row("account","UserRound","Tài khoản của tôi")}</section>`;
-  if(owner())$("invite").onclick=()=>openModal("invite");
-  $("members").onclick=()=>go("members");
-  if(owner())$("familyAvatar").onclick=()=>openModal("photo","family");
-  $("personalAvatar").onclick=()=>openModal("photo","person");
+  if(owner())$("invite").onclick=()=>openModal("invite");$("members").onclick=()=>go("members");if(owner())$("familyAvatar").onclick=()=>openModal("photo","family");$("personalAvatar").onclick=()=>openModal("photo","person");
   for(const id of ["reminder","info","sync","install","account"])$(id).onclick=()=>openModal(id);
  }
 }
@@ -769,6 +771,8 @@ function notificationCenter(body,modal){
  render();
 }
 function openModal(type,record=null){
+ const writeTypes=["tx","editTx","transactionActions","transfer","wallet","budget","debt","debtRepay","installment","installmentPay","bill","billPay","goal","goalEntry","asset","assetEdit","event"];
+ if(writeTypes.includes(type)&&!canWrite()){alert("Tài khoản của bạn chỉ có quyền xem. Hãy liên hệ chủ gia đình để thay đổi quyền.");return;}
  const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",transfer:"Chuyển tiền giữa các ví",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví",debt:"Thêm khoản công nợ",debtRepay:"Ghi nhận thanh toán",installment:"Thêm khoản trả góp",installmentPay:"Thanh toán kỳ trả góp",bill:"Thêm hóa đơn định kỳ",billPay:"Ghi nhận thanh toán hóa đơn",goal:"Tạo mục tiêu tiết kiệm",goalEntry:"Ghi nhận góp/rút quỹ",event:"Thêm sự kiện / công việc"}[type];
  root.insertAdjacentHTML("beforeend",`<dialog aria-labelledby="modalTitle" id="modal"><div class="bar"><h2 id="modalTitle">${title}</h2><button class="round" id="close" aria-label="Đóng">${I("X")}</button></div><div id="modalBody"></div>${notice}</dialog>`);
  const modal=$("modal"),body=$("modalBody");
