@@ -542,3 +542,19 @@ dialog button[hidden]{display:none}
  .walletActions>div>button{width:100%;min-width:0;padding:0 5px;font-size:12px;gap:4px;white-space:nowrap}
  .walletActions>div>button svg{width:15px;height:15px;flex:none}
 }
+
+
+/* Phase 3: receivables and payables */
+.debtSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:4px 0 22px}
+.debtSummary article{display:flex;flex-direction:column;gap:7px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.debtSummary small{font-size:12px;line-height:1.4}
+.debtSummary b{font-size:clamp(16px,3.5vw,22px);overflow-wrap:anywhere}
+.debtRow{padding:14px 0;border-bottom:1px solid var(--line)}
+.debtRow:last-child{border-bottom:0}
+.debtHead,.debtActions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.debtHead>div{min-width:0}.debtHead small,.debtRow>small{margin-top:4px;line-height:1.5}
+.debtHead>b{flex:none;font-size:16px}
+.debtActions{margin-top:9px}
+.debtStatus{font-size:12px;color:var(--muted);padding:4px 9px;border-radius:20px;background:var(--tint)}
+.debtStatus.settled{color:var(--green)}
+@media(max-width:520px){.debtSummary{gap:8px}.debtSummary article{padding:13px 10px}.debtSummary small{font-size:11px}.debtHead>b{font-size:14px}}
