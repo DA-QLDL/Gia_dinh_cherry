@@ -515,9 +515,19 @@ function installmentPage(){
  const remaining= p=>Number(p.monthly_amount)*(Number(p.total_installments)-Number(p.paid_installments));
  const total=open.reduce((n,p)=>n+remaining(p),0);
  const fmt=d=>d?d.split("-").reverse().join("/"):"Chưa đặt";
- $("page").innerHTML=`<div class="debtSummary"><article><small>Khoản trả góp đang mở</small><b>${open.length} khoản</b></article><article><small>Tổng tiền các kỳ còn lại</small><b class="negative">${money(total)}</b></article></div><div class="bar"><h3>Danh sách trả góp</h3>${btn("Thêm khoản","Plus","newInstallment")}</div><section class="panel">${rows.length?rows.sort((a,b)=>(a.next_due_date||"9999").localeCompare(b.next_due_date||"9999")).map(p=>{const left=Number(p.total_installments)-Number(p.paid_installments);const due=p.next_due_date&&p.next_due_date<today()&&p.status==="open";return `<div class="debtRow"><div class="debtHead"><div><b>${esc(p.title)}</b><small>${esc(p.provider||"")}${p.provider?" · ":""}Kỳ ${p.paid_installments}/${p.total_installments}</small></div><b class="negative">${money(remaining(p))}</b></div><small>Mỗi kỳ: ${money(p.monthly_amount)} · Kỳ tiếp: ${fmt(p.next_due_date)}</small><div class="debtActions"><span class="debtStatus ${p.status==="settled"?"settled":due?"overdue":""}">${p.status==="settled"?"Đã tất toán":due?"Quá hạn":"Còn "+left+" kỳ"}</span>${p.status==="open"?`<button class="link" data-installpay="${esc(p.id)}">Ghi nhận thanh toán</button>`:""}</div></div>`}).join(""):empty("Chưa có khoản trả góp nào.")}</section>`;
+ $("page").innerHTML=`<div class="debtSummary"><article><small>Khoản trả góp đang mở</small><b>${open.length} khoản</b></article><article><small>Tổng tiền các kỳ còn lại</small><b class="negative">${money(total)}</b></article></div><div class="bar"><h3>Danh sách trả góp</h3>${btn("Thêm khoản","Plus","newInstallment")}</div><section class="panel">${rows.length?rows.sort((a,b)=>(a.next_due_date||"9999").localeCompare(b.next_due_date||"9999")).map(p=>{const left=Number(p.total_installments)-Number(p.paid_installments);const due=p.next_due_date&&p.next_due_date<today()&&p.status==="open";return `<div class="debtRow"><div class="debtHead"><div><b>${esc(p.title)}</b><small>${esc(p.provider||"")}${p.provider?" · ":""}Kỳ ${p.paid_installments}/${p.total_installments}</small></div><b class="negative">${money(remaining(p))}</b></div><small>Mỗi kỳ: ${money(p.monthly_amount)} · Kỳ tiếp: ${fmt(p.next_due_date)}</small><div class="debtActions"><span class="debtStatus ${p.status==="settled"?"settled":due?"overdue":""}">${p.status==="settled"?"Đã tất toán":due?"Quá hạn":"Còn "+left+" kỳ"}</span><div class="installmentActions">${p.status==="open"?`<button class="link" data-installpay="${esc(p.id)}">Ghi nhận thanh toán</button>`:""}<button type="button" class="link" data-edit-installment="${esc(p.id)}">Sửa</button><button type="button" class="link danger" data-delete-installment="${esc(p.id)}">Xóa</button></div></div></div>`}).join(""):empty("Chưa có khoản trả góp nào.")}</section>`;
  $("newInstallment").onclick=()=>openModal("installment");
  root.querySelectorAll("[data-installpay]").forEach(b=>b.onclick=()=>openModal("installmentPay",rows.find(p=>p.id===b.dataset.installpay)));
+ root.querySelectorAll("[data-edit-installment]").forEach(b=>b.onclick=()=>openModal("installmentEdit",rows.find(p=>p.id===b.dataset.editInstallment)));
+ root.querySelectorAll("[data-delete-installment]").forEach(b=>b.onclick=()=>{
+  const plan=rows.find(p=>p.id===b.dataset.deleteInstallment);if(!plan)return;
+  if(!window.confirm("Xóa khoản trả góp “"+plan.title+"”? Lịch sử thanh toán của khoản này cũng sẽ bị xóa. Thao tác không thể hoàn tác."))return;
+  run("deleteInstallment_"+plan.id,async()=>{
+   const removed=await check(db.from("installment_plans").delete().eq("id",plan.id).eq("family_id",family.id).select("id"));
+   if(!removed?.length)throw Error("Không thể xóa khoản trả góp. Hãy kiểm tra quyền quản trị.");
+   await load();
+  });
+ });
 }
 function billPage(){
  const rows=bills.filter(b=>b.scope===scope&&(scope==="family"||b.user_id===session.user.id));
@@ -789,9 +799,9 @@ function notificationCenter(body,modal){
  render();
 }
 function openModal(type,record=null){
- const writeTypes=["tx","editTx","transactionActions","transfer","wallet","budget","debt","debtRepay","installment","installmentPay","bill","billPay","goal","goalEntry","asset","assetEdit","event"];
+ const writeTypes=["tx","editTx","transactionActions","transfer","wallet","budget","debt","debtRepay","installment","installmentEdit","installmentPay","bill","billPay","goal","goalEntry","asset","assetEdit","event"];
  if(writeTypes.includes(type)&&!canWrite()){alert("Tài khoản của bạn chỉ có quyền xem. Hãy liên hệ chủ gia đình để thay đổi quyền.");return;}
- const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",transfer:"Chuyển tiền giữa các ví",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví",debt:"Thêm khoản công nợ",debtRepay:"Ghi nhận thanh toán",installment:"Thêm khoản trả góp",installmentPay:"Thanh toán kỳ trả góp",bill:"Thêm hóa đơn định kỳ",billPay:"Ghi nhận thanh toán hóa đơn",goal:"Tạo mục tiêu tiết kiệm",goalEntry:"Ghi nhận góp/rút quỹ",event:"Thêm sự kiện / công việc"}[type];
+ const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",transfer:"Chuyển tiền giữa các ví",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví",debt:"Thêm khoản công nợ",debtRepay:"Ghi nhận thanh toán",installment:"Thêm khoản trả góp",installmentEdit:"Sửa khoản trả góp",installmentPay:"Thanh toán kỳ trả góp",bill:"Thêm hóa đơn định kỳ",billPay:"Ghi nhận thanh toán hóa đơn",goal:"Tạo mục tiêu tiết kiệm",goalEntry:"Ghi nhận góp/rút quỹ",event:"Thêm sự kiện / công việc"}[type];
  root.insertAdjacentHTML("beforeend",`<dialog aria-labelledby="modalTitle" id="modal"><div class="bar"><h2 id="modalTitle">${title}</h2><button class="round" id="close" aria-label="Đóng">${I("X")}</button></div><div id="modalBody"></div>${notice}</dialog>`);
  const modal=$("modal"),body=$("modalBody");
  $("close").onclick=()=>modal.close();
@@ -914,6 +924,21 @@ function openModal(type,record=null){
     const n=$("planTitle").value.trim(),amt=Number($("amount").value),count=Number($("totalInstallments").value);
     if(!n||amt<=0||!Number.isInteger(count)||count<1)throw Error("Vui lòng kiểm tra tên khoản, số tiền và tổng số kỳ.");
     await check(db.from("installment_plans").insert({...scoped,title:n,provider:$("provider").value.trim(),principal_amount:amt*count,monthly_amount:amt,total_installments:count,paid_installments:0,start_date:$("startDate").value,next_due_date:$("nextDueDate").value,note:$("planNote").value.trim(),status:"open"}));
+   });
+  }else if(type==="installmentEdit"){
+   const plan=record,paid=Number(plan.paid_installments||0);
+   body.innerHTML=field("Tên khoản trả góp",'<input id="planTitle" required maxlength="120" value="'+esc(plan.title)+'">')+
+    field("Đơn vị / nơi mua",'<input id="provider" maxlength="120" value="'+esc(plan.provider||"")+'">')+
+    amount("Số tiền mỗi kỳ (đ)",plan.monthly_amount)+
+    field("Tổng số kỳ",'<input id="totalInstallments" type="number" min="'+Math.max(1,paid)+'" step="1" required value="'+Number(plan.total_installments)+'">')+
+    field("Ngày bắt đầu / kỳ đầu tiên",'<input id="startDate" type="date" required value="'+esc(plan.start_date||today())+'">')+
+    field("Ngày đến hạn kỳ tiếp theo",'<input id="nextDueDate" type="date" required value="'+esc(plan.next_due_date||today())+'">')+
+    field("Ghi chú",'<input id="planNote" maxlength="250" value="'+esc(plan.note||"")+'">')+
+    '<p class="muted">Đã thanh toán '+paid+' kỳ. Số kỳ mới không được nhỏ hơn số kỳ đã thanh toán.</p>';
+   save("Lưu thay đổi",async()=>{
+    const n=$("planTitle").value.trim(),amt=Number($("amount").value),count=Number($("totalInstallments").value);
+    if(!n||amt<=0||!Number.isInteger(count)||count<paid||count<1||!$("startDate").value||!$("nextDueDate").value)throw Error("Vui lòng kiểm tra tên, số tiền, số kỳ và ngày hợp lệ.");
+    await check(db.from("installment_plans").update({title:n,provider:$("provider").value.trim(),monthly_amount:amt,principal_amount:amt*count,total_installments:count,start_date:$("startDate").value,next_due_date:$("nextDueDate").value,note:$("planNote").value.trim(),status:count===paid?"settled":"open"}).eq("id",plan.id).eq("family_id",family.id));
    });
   }else if(type==="installmentPay"){
    const plan=record,paid=Number(plan.paid_installments),total=Number(plan.total_installments);
