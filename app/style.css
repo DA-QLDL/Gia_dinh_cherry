@@ -298,3 +298,9 @@ dialog button[hidden]{display:none}
 .transactionMenu{display:grid;gap:10px;margin-top:18px}
 .transactionMenu button{width:100%;text-align:left;padding:13px 14px;border-radius:12px;background:#eef6ed;color:#287443;font:inherit;font-weight:700}
 .transactionMenu button.danger{background:#fff0f2;color:#b52b50}
+
+/* Make the transaction amount itself the quiet action link */
+.txAmountLink{appearance:none;border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;margin:0!important;font:inherit;font-weight:800;white-space:nowrap;cursor:pointer;text-decoration:none!important;text-underline-offset:0!important}
+.txAmountLink:focus-visible{outline:2px solid #287443;outline-offset:4px;border-radius:3px}
+.txAmountLink:active{opacity:.7}
+.txActions{display:none!important}
