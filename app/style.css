@@ -56,7 +56,7 @@ p{color:var(--muted);margin:12px 0}
 .inputWrap input,.search input{border:0;padding:0;flex:1;outline:none;background:transparent}
 .inputWrap button{width:34px}
 .reset{display:flex;margin-left:auto}
-.box .primary,form .primary,.box .secondary,.box>.plain,.welcome .primary,dialog .primary,dialog .secondary,#invite{width:100%;margin-top:12px}
+.box .primary,form .primary,.box .secondary,.setup .box>.plain,.welcome .primary,dialog .primary,dialog .secondary,#invite{width:100%;margin-top:12px}
 .switch,.or{text-align:center;color:var(--muted);margin:16px 0;font-size:15px}
 .switch .link{color:var(--rose);font-size:15px}
 .notice{margin-top:14px;color:#1b6a36;font-size:15px}
@@ -68,10 +68,17 @@ aside{display:flex;flex-direction:column;position:sticky;top:0;height:100dvh;bac
 .nav.active{color:#216e32;background:#e2f3df}
 .account{border-top:1px solid var(--line);padding-top:20px}
 .account>div{display:flex;align-items:center;gap:10px}
-.account .plain{justify-content:flex-start;padding-left:0;color:var(--muted)}
+.accountbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px}
+.accountbar b{display:block;font-size:18px;line-height:1.35}
+.accountbar small{margin-top:3px}
+.accountbar .signout,.account .signout{width:auto;white-space:nowrap;min-height:44px;padding:10px 15px;border-radius:13px;color:#b9264d;background:#fff2f5;border:1px solid #f6d5dd}
+.account .signout{width:100%;margin-top:14px}
+.logoutActions{display:flex;gap:10px;margin-top:18px}
+.logoutActions button{flex:1;white-space:nowrap;padding:10px 8px;margin:0}
+.logoutActions .primary{background:#c62b54;box-shadow:none}
 .bottom{display:none}
 .main{width:min(100%,1200px);margin:0 auto;padding:26px clamp(20px,3vw,44px) 44px}
-header,.controls,.greeting,.pageHeading,.bar,.tools,.accountbar,.member,.action,.tx,.budgetRow,.net,.wallet,.balance,.sum,.chartKey{display:flex;align-items:center;gap:12px}
+header,.controls,.greeting,.pageHeading,.bar,.tools,.member,.action,.tx,.budgetRow,.net,.wallet,.balance,.sum,.chartKey{display:flex;align-items:center;gap:12px}
 header,.bar,.net,.balance{justify-content:space-between}
 header{margin-bottom:var(--gap);flex-wrap:wrap}
 .controls{flex-wrap:wrap}
@@ -119,7 +126,7 @@ header{margin-bottom:var(--gap);flex-wrap:wrap}
 .legend i,.chartKey span:before{width:11px;height:11px;border-radius:4px;flex-shrink:0}
 .tx,.member,.budgetRow,.action{min-height:66px;padding:12px 0}
 .tx+.tx,.member+.member,.budgetRow+.budgetRow,.action+.action{border-top:1px solid var(--line)}
-.txmeta,.member>div:nth-child(2),.budgetRow>div,.wallet>div,.accountbar>div:nth-child(2){flex:1;min-width:0}
+.txmeta,.member>div:nth-child(2),.budgetRow>div,.wallet>div{flex:1;min-width:0}
 .tx strong{font-size:16px;max-width:47%;text-align:right}
 .txmeta small,.member small,.budgetRow small{margin-top:3px}
 .tools .segments{flex:1.2}
@@ -223,7 +230,7 @@ dialog .brand img{width:84px}
  .functionGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
  .functionGrid .quick{font-size:16px;padding:18px 6px}
  .functionGrid .glyph{width:45px;height:45px}
- .accountbar{padding:13px;gap:8px}.accountbar .plain{padding:0;font-size:14px}.accountbar .avatar{width:40px;height:40px}
+ .accountbar{padding:14px;gap:10px}.accountbar b{font-size:16px}.accountbar .signout{padding:9px 12px;font-size:15px}.accountbar .avatar{width:42px;height:42px}
  .action{gap:12px}.familyHead{padding:0 0 8px}
  .nav{font-size:12px}.nav svg{width:21px}
  .login,.welcome,.setup{padding:24px 22px calc(26px + env(safe-area-inset-bottom))}
@@ -237,6 +244,7 @@ dialog .brand img{width:84px}
  dialog .sum strong{font-size:15px}
 }
 @media(max-width:380px){
+ .accountbar{grid-template-columns:auto minmax(0,1fr)}.accountbar .signout{grid-column:1/-1;width:100%}
  .main{padding-left:11px;padding-right:11px}
  .home header,.hero{margin-left:-11px;margin-right:-11px;padding-left:11px;padding-right:11px}
  .segments button{padding:0 8px;font-size:13px}

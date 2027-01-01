@@ -66,7 +66,7 @@ async function check(request){const {data,error}=await request;if(error)throw er
 export async function start(client){
  db=client;
  db.auth.onAuthStateChange((event,s)=>{
-  if(event==="SIGNED_OUT"){session=null;family=null;tx=[];wallets=[];budgets=[];members=[];scope="family";tab="overview";hidden=false;authScreen="login";authView()}
+  if(event==="SIGNED_OUT"){session=null;family=null;tx=[];wallets=[];budgets=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
   else if(event==="PASSWORD_RECOVERY"){session=s;authScreen="recover";authView()}
   else if(s&&event==="SIGNED_IN"&&session?.user.id!==s.user.id){session=s;setTimeout(load,0)}
  });
@@ -109,7 +109,7 @@ async function load(){
  }catch(e){
   if(session?.user.id!==user)return;
   root.innerHTML=`<main class="setup"><section class="box">${brand()}<h2>Không thể tải dữ liệu</h2><p>${esc(e.message)}</p>${btn("Thử lại","RefreshCw","retry")}${btn("Đăng xuất","LogOut","logout","plain")}</section></main>`;
-  $("retry").onclick=load;$("logout").onclick=()=>db.auth.signOut();
+  $("retry").onclick=load;$("logout").onclick=logout;
  }finally{busy=false}
 }
 function authView(){
@@ -156,7 +156,7 @@ function setupView(){
   if(!invite_token)throw Error("Vui lòng nhập mã mời.");
   await check(db.rpc("accept_family_invite",{invite_token,member_display_name:displayName()}));await load();
  });
- $("logout").onclick=()=>db.auth.signOut();
+ $("logout").onclick=logout;
 }
 const navButton=([key,label,icon])=>`<button class="nav ${tab===key||key==="family"&&names[tab]?"active":""}" data-tab="${key}">${I(icon)}${label}</button>`;
 const quick=([key,label,icon,col,hint],details=false)=>`<button data-tab="${key}" class="quick">${glyph(icon,col)}<b>${label}</b>${details?"<small>"+hint+"</small>":""}</button>`;
@@ -172,7 +172,7 @@ function appView(){
  const now=month===today().slice(0,7)?"tháng này":month.slice(5)+"/"+month.slice(0,4);
  const greeting=`<div class="greeting"><div class="avatar"></div><div><small>${hello}</small><h1>${esc(family.name)}</h1></div><button class="round" id="bell" aria-label="Thông báo ngân sách">${I("Bell",20)}</button></div>`;
  root.innerHTML=`<div class="shell"><aside>${brand()}<div class="sideNav">${nav.slice(0,6).map(navButton).join("")}</div>
- <div class="account"><div>${I("CircleUserRound",24)}<b>${esc(displayName())}</b></div>${btn("Đăng xuất","LogOut","logout","plain")}</div></aside>
+ <div class="account"><div>${I("CircleUserRound",24)}<b>${esc(displayName())}</b></div>${btn("Đăng xuất","LogOut","logout","signout")}</div></aside>
  <main class="main ${home?"home":""}"><header>${home?greeting:`<div class="pageHeading"><button class="back" id="back" aria-label="Quay lại">${I("ArrowLeft")}</button><h1>${title}</h1></div>`}
  <div class="controls">${names[tab]?"":bookSwitch}${home||["transactions","budgets","reports"].includes(tab)?picker:""}${!names[tab]?btn("Thêm giao dịch","Plus","addTx"):""}</div></header>
  <div id="page"></div></main>
@@ -184,7 +184,6 @@ function appView(){
  if($("back"))$("back").onclick=()=>go(["members","settings"].includes(tab)?"family":"overview");
  if($("month"))$("month").onchange=e=>{if(e.target.value)month=e.target.value;appView()};
  if($("bell"))$("bell").onclick=()=>openModal("alerts");
- const logout=()=>{if(confirm("Đăng xuất khỏi Gia Đình Cherry?"))db.auth.signOut()};
  $("logout").onclick=logout;
  if(home){
   page.innerHTML=`<section class="hero"><div class="house"></div><div class="balance"><div><small>Tổng số dư</small><strong id="balance"></strong></div><button class="round" id="eye"></button></div></section>
@@ -199,7 +198,7 @@ function appView(){
  else if(isReport)report(vt);
  else if(tab==="family"){
   page.innerHTML=`<div class="functionGrid">${[...nav.slice(1,5),["family","Sổ chung","BookOpen","green","Chi tiêu gia đình"],["personal","Sổ riêng","BookLock","violet","Chi tiêu cá nhân"],...nav.slice(6)].map(n=>quick(n,true)).join("")}</div>
-  <div class="box accountbar"><div class="avatar"></div><div><b>${esc(family.name)}</b><small>${members.length} thành viên</small></div>${btn("Đăng xuất","LogOut","logoutMore","plain")}</div>`;
+  <div class="box accountbar"><div class="avatar"></div><div><b>${esc(family.name)}</b><small>${members.length} thành viên</small></div>${btn("Đăng xuất","LogOut","logoutMore","signout")}</div>`;
   $("logoutMore").onclick=logout;
  }else if(tab==="members"||tab==="settings")familyPage();
  root.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{
@@ -286,6 +285,29 @@ function familyPage(){
   $("members").onclick=()=>go("members");
   for(const id of ["info","sync","install","account"])$(id).onclick=()=>openModal(id);
  }
+}
+function logout(){
+ if($("logoutDialog")||!session)return;
+ root.insertAdjacentHTML("beforeend",`<dialog id="logoutDialog" aria-labelledby="logoutTitle" aria-describedby="logoutText">
+ <h2 id="logoutTitle">Đăng xuất?</h2>
+ <p id="logoutText">Bạn sẽ đăng xuất khỏi Gia Đình Cherry trên thiết bị này. Các thiết bị khác vẫn đăng nhập.</p>
+ <div class="logoutActions"><button class="secondary" id="keepSession" autofocus>Ở lại</button>${btn("Đăng xuất","LogOut","confirmLogout")}</div>
+ <div id="logoutStatus" role="status"></div></dialog>`);
+ const modal=$("logoutDialog"),cancel=$("keepSession"),submit=$("confirmLogout"),status=$("logoutStatus");
+ modal.onclose=()=>modal.remove();
+ modal.oncancel=e=>{if(submit.disabled)e.preventDefault()};
+ cancel.onclick=()=>modal.close();
+ submit.onclick=async()=>{
+  if(submit.disabled)return;
+  submit.disabled=cancel.disabled=true;status.className="notice";status.textContent="Đang đăng xuất…";
+  try{await check(db.auth.signOut({scope:"local"}))}
+  catch{
+   if(!session)return;
+   status.className="notice error";status.textContent="Chưa thể đăng xuất. Vui lòng thử lại.";
+   submit.disabled=cancel.disabled=false;
+  }
+ };
+ modal.showModal();
 }
 const options=items=>items.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
 function openModal(type,record=null){
