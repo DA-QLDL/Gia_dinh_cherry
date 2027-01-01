@@ -309,8 +309,8 @@ function setReminder(value){
 
 let reminderNoticePending="";
 async function createDailyNotification(date){
- if(!db||!session||!family||reminderNoticePending===date)return;
- reminderNoticePending=date;
+ if(!db||!session||!family||reminderNoticePending===session.user.id+":"+date)return;
+ reminderNoticePending=session.user.id+":"+date;
  try{
   const {error}=await db.from("cherry_notifications").upsert({
    family_id:family.id,user_id:session.user.id,type:"reminder",
