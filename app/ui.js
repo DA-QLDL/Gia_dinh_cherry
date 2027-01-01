@@ -601,6 +601,7 @@ function logout(){
  modal.showModal();
 }
 const options=items=>items.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+const categoryOptions=items=>options([...items].sort((a,b)=>(a.name==="Khác")-(b.name==="Khác")));
 function deleteTransaction(record){
  if(!(owner()||record.created_by===session.user.id))return;
  if(!window.confirm("Bạn có chắc muốn xóa khoản giao dịch này? Thao tác này không thể hoàn tác."))return;
@@ -687,7 +688,7 @@ function openModal(type,record=null){
    if(kind==="expense"&&occurred_on===today()&&reminderPref()!=="off"&&!$("dailyReminder")?.hidden)setReminder(occurred_on);
    month=occurred_on.slice(0,7);if(names[tab])tab="transactions";
   });
-  const choose=k=>{kind=k;$("expense").classList.toggle("on",k==="expense");$("income").classList.toggle("on",k==="income");$("category").innerHTML='<option value="">Không phân loại</option>'+options(cats.filter(c=>c.kind===k))};
+  const choose=k=>{kind=k;$("expense").classList.toggle("on",k==="expense");$("income").classList.toggle("on",k==="income");$("category").innerHTML='<option value="">Không phân loại</option>'+categoryOptions(cats.filter(c=>c.kind===k))};
   $("income").onclick=()=>choose("income");$("expense").onclick=()=>choose("expense");choose("expense");
   if(!vw.length){$("save").disabled=true;body.insertAdjacentHTML("beforeend",btn("Tạo ví trước","Wallet","firstWallet","secondary"));$("firstWallet").onclick=()=>{modal.close();modal.remove();openModal("wallet")}}
  }else if(type==="editTx"){
@@ -714,7 +715,7 @@ function openModal(type,record=null){
    await check(db.from("wallets").insert({...base,name,scope:sc,owner_user_id:sc==="personal"?session.user.id:null}));scope=sc;tab="wallets";
   });$("walletScope").value=scope;
  }else if(type==="budget"){
-  body.innerHTML=`<p>${periodText(month)} · ${scope==="family"?"Sổ chung":"Sổ riêng"}</p>`+field("Danh mục",'<select id="category"><option value="">Tổng chi tiêu</option>'+options(expenseCats)+'</select>')+amount("Hạn mức (đ)",record?.limit_amount);
+  body.innerHTML=`<p>${periodText(month)} · ${scope==="family"?"Sổ chung":"Sổ riêng"}</p>`+field("Danh mục",'<select id="category"><option value="">Tổng chi tiêu</option>'+categoryOptions(expenseCats)+'</select>')+amount("Hạn mức (đ)",record?.limit_amount);
   save("Lưu ngân sách",async()=>{
    const limit_amount=Number($("amount").value),category_id=$("category").value||null;
    if(record){
