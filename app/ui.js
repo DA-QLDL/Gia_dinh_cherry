@@ -6,7 +6,7 @@ const root=$("app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>new Intl.NumberFormat("vi-VN",{style:"currency",currency:"VND",maximumFractionDigits:0}).format(Number(n)||0);
 const today=()=>new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"});
-const sum=(items,k)=>items.reduce((s,item)=>s+(!k||item.kind===k?Number(item.amount):0),0);
+const sum=(items,k,includeTransfers=false)=>items.reduce((s,item)=>s+(!includeTransfers&&item.transfer_group_id?0:!k||item.kind===k?Number(item.amount):0),0);
 const brand=()=>'<div class="brand"><img src="/app/logo.svg" alt=""><span>Gia Đình <em>Cherry</em></span></div>';
 const btn=(label,icon,id,cls="primary")=>`<button class="${cls}" id="${id}">${I(icon,19)}${label}</button>`;
 const field=(label,html)=>`<label class="field">${label}${html}</label>`;
@@ -60,7 +60,8 @@ const titleFor=t=>nav.find(n=>n[0]===t)?.[1];
 const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",members:"Thành viên gia đình"};
 const go=t=>{tab=t;appView();window.scrollTo(0,0)};
 const creatorName=id=>members.find(m=>m.user_id===id)?.display_name||"Không xác định";
-const txRow=t=>`<div class="tx ${t.kind==="income"?"tx-income":"tx-expense"}">${categoryIcon(catName(t.category_id),t.kind==="income")}<div class="txmeta"><b>${esc(t.note||catName(t.category_id))}</b><small>${esc(catName(t.category_id))} · ${esc(t.occurred_on?.split("-").reverse().join("/"))}</small><small class="txCreator"><b class="${t.kind==="income"?"income":"expense"}">${t.kind==="income"?"Người thu:":"Người chi:"}</b> ${esc(creatorName(t.created_by))}</small></div>${owner()||t.created_by===session.user.id?`<button type="button" class="txAmountLink ${t.kind==="income"?"positive":"negative"}" data-transaction-menu="${esc(t.id)}" aria-label="Quản lý giao dịch ${esc(t.note||catName(t.category_id))}">${t.kind==="income"?"+":"−"}${money(t.amount)}</button>`:`<strong class="${t.kind==="income"?"positive":"negative"}">${t.kind==="income"?"+":"−"}${money(t.amount)}</strong>`}</div>`;
+const performerName=t=>members.find(m=>m.user_id===(t.performed_by_user_id||t.created_by))?.display_name||"Không xác định";
+const txRow=t=>`<div class="tx ${t.kind==="income"?"tx-income":"tx-expense"}">${categoryIcon(catName(t.category_id),t.kind==="income")}<div class="txmeta"><b>${esc(t.note||catName(t.category_id))}</b><small>${esc(catName(t.category_id))} · ${esc(t.occurred_on?.split("-").reverse().join("/"))}</small><small class="txCreator"><b class="${t.kind==="income"?"income":"expense"}">${t.kind==="income"?"Người thu:":"Người chi:"}</b> ${esc(performerName(t))}</small></div>${!t.transfer_group_id&&(owner()||t.created_by===session.user.id)?`<button type="button" class="txAmountLink ${t.kind==="income"?"positive":"negative"}" data-transaction-menu="${esc(t.id)}" aria-label="Quản lý giao dịch ${esc(t.note||catName(t.category_id))}">${t.kind==="income"?"+":"−"}${money(t.amount)}</button>`:`<strong class="${t.kind==="income"?"positive":"negative"}">${t.kind==="income"?"+":"−"}${money(t.amount)}</strong>`}</div>`;
 async function run(id,action){
  const button=$(id);if(button.disabled)return;
  button.disabled=true;msg("Đang xử lý…");
@@ -454,9 +455,11 @@ function transactions(mt,inc,out){
  refresh();
 }
 function walletPage(vw,vt){
- const amounts=vw.map(w=>{const items=vt.filter(t=>t.wallet_id===w.id);return Number(w.opening_balance||0)+sum(items,"income")-sum(items,"expense")});
- $("page").innerHTML=`<div class="bar walletActions"><h3>Tổng số dư: ${money(amounts.reduce((a,b)=>a+b,0))}</h3><div>${btn("Lịch sử quỹ","ChartNoAxesCombined","fundHistory","secondary")}${btn("Thêm ví","Plus","newWallet")}</div></div>
+ const amounts=vw.map(w=>{const items=vt.filter(t=>t.wallet_id===w.id);return Number(w.opening_balance||0)+sum(items,"income",true)-sum(items,"expense",true)});
+ $("page").innerHTML=`<div class="bar walletActions"><h3>Tổng số dư: ${money(amounts.reduce((a,b)=>a+b,0))}</h3><div>${btn("Chuyển tiền","ArrowLeftRight","transferWallet","secondary")}${btn("Lịch sử quỹ","ChartNoAxesCombined","fundHistory","secondary")}${btn("Thêm ví","Plus","newWallet")}</div></div>
  <div class="walletList">${vw.map((w,i)=>`<button class="wallet ${["green","violet","orange","blue"][i%4]}" data-wallet="${i}">${glyph(scope==="family"?"House":"UserRound","") }<div><b>${esc(w.name)}</b><strong>${money(amounts[i])}</strong></div>${I("ChevronRight",20)}</button>`).join("")||empty("Chưa có ví trong sổ này.")}</div>`;
+ $("transferWallet").disabled=vw.length<2;
+ $("transferWallet").onclick=()=>openModal("transfer");
  $("newWallet").onclick=()=>openModal("wallet");
  $("fundHistory").onclick=()=>{fundBalanceYear=Number(month.slice(0,4));fundBalancePage(vw,vt,fundBalanceYear)};
  root.querySelectorAll("[data-wallet]").forEach(b=>b.onclick=()=>openModal("details",vw[Number(b.dataset.wallet)]));
@@ -542,10 +545,10 @@ function report(vt){
  const items=vt.filter(t=>period==="month"?t.occurred_on?.startsWith(month):t.occurred_on?.startsWith(year+"-")&&(period==="year"||Math.ceil(Number(t.occurred_on.slice(5,7))/3)===q));
  const income=sum(items,"income"),expense=sum(items,"expense");
  const memberStats=members.map(member=>{
-  const memberItems=items.filter(t=>t.created_by===member.user_id);
+  const memberItems=items.filter(t=>(t.performed_by_user_id||t.created_by)===member.user_id);
   return {id:member.user_id,name:member.display_name||"Thành viên",items:memberItems,income:sum(memberItems,"income"),expense:sum(memberItems,"expense")};
  });
- const unassigned=items.filter(t=>!members.some(member=>member.user_id===t.created_by));
+ const unassigned=items.filter(t=>!members.some(member=>member.user_id===(t.performed_by_user_id||t.created_by)));
  if(unassigned.length)memberStats.push({id:"unknown",name:"Không xác định",items:unassigned,income:sum(unassigned,"income"),expense:sum(unassigned,"expense")});
  const memberRows=memberStats.map((member,index)=>`<details class="memberReportRow"><summary><span class="memberReportName"><i>${esc((member.name||"T").slice(0,1).toUpperCase())}</i><b>${esc(member.name)}</b><small>${member.items.length} giao dịch</small></span><span class="memberReportTotals"><b class="positive">+${money(member.income)}</b><b class="negative">−${money(member.expense)}</b></span></summary><div class="memberReportDetail">${member.items.length?member.items.map(txRow).join(""):empty("Chưa có giao dịch trong kỳ này.")}</div></details>`).join("");
  const months=Array.from({length:period==="month"?6:period==="quarter"?3:12},(_,i)=>{
@@ -707,6 +710,23 @@ function openModal(type,record=null){
    const updated=await check(db.from("transactions").update({kind,amount:Number($("amount").value),category_id:$("category").value||null,wallet_id:$("wallet").value,occurred_on,note:$("note").value}).eq("id",record.id).eq("family_id",family.id).select("id"));
    if(!updated?.length)throw Error("Không thể sửa giao dịch. Bạn có thể không có quyền chỉnh sửa.");
    month=occurred_on.slice(0,7);tab="transactions";
+  });
+ }else if(type==="transfer"){
+  const vw=visibleWallets();
+  if(vw.length<2)throw Error("Cần ít nhất hai ví trong cùng một sổ để chuyển tiền.");
+  body.innerHTML="<p>Chuyển tiền chỉ áp dụng giữa các ví thuộc "+(scope==="family"?"Sổ chung":"Sổ riêng")+"; không tính vào tổng thu và tổng chi.</p>"+
+   field("Từ ví",'<select id="fromWallet" required>'+options(vw)+'</select>')+
+   field("Đến ví",'<select id="toWallet" required>'+options(vw)+'</select>')+
+   amount("Số tiền chuyển (đ)")+
+   field("Ngày chuyển",'<input type="date" id="date" required value="'+today()+'">')+
+   field("Ghi chú",'<input id="note" placeholder="Ví dụ: Nộp tiền vào tài khoản ngân hàng">');
+  $("fromWallet").value=vw[0].id;$("toWallet").value=vw[1].id;
+  save("Xác nhận chuyển tiền",async()=>{
+   const from=$("fromWallet").value,to=$("toWallet").value;
+   if(!from||!to||from===to)throw Error("Hãy chọn hai ví khác nhau.");
+   const result=await check(db.rpc("create_wallet_transfer",{p_family_id:family.id,p_from_wallet_id:from,p_to_wallet_id:to,p_amount:Number($("amount").value),p_occurred_on:$("date").value,p_note:$("note").value}));
+   if(!result)throw Error("Chưa tạo được giao dịch chuyển tiền.");
+   month=$("date").value.slice(0,7);tab="wallets";
   });
  }else if(type==="wallet"){
   body.innerHTML=field("Tên ví",'<input id="walletName" required placeholder="Tiền mặt, ngân hàng…">')+field("Phạm vi",'<select id="walletScope"><option value="family">Ví chung gia đình</option><option value="personal">Ví cá nhân của tôi</option></select>');
