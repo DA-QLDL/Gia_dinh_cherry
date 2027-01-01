@@ -682,12 +682,13 @@ function openModal(type,record=null){
   const vw=visibleWallets();
   body.innerHTML=`<div class="segments"><button type="button" id="expense" class="on">${I("ArrowUp",17)}Chi tiền</button><button type="button" id="income">${I("ArrowDown",17)}Thu tiền</button></div>
   ${amount("Số tiền (đ)")}${field("Danh mục",'<select id="category"></select>')}
+  ${field("Người thực tế chi / nhận",'<select id="performedBy">'+members.map(m=>'<option value="'+esc(m.user_id)+'">'+esc(m.display_name||"Thành viên")+'</option>').join("")+'</select>')}
   ${field(scope==="family"?"Ví chung":"Ví riêng",'<select id="wallet" required>'+(vw.length===1?"":'<option value="">Chọn ví</option>')+options(vw)+'</select>')}
   ${field("Ngày giao dịch",'<input type="date" id="date" required value="'+today()+'">')}${field("Ghi chú",'<input id="note" placeholder="Nhập ghi chú (tùy chọn)">')}`;
-  let kind="expense";
+  let kind="expense";$("performedBy").value=session.user.id;
   save("Lưu giao dịch",async()=>{
    const occurred_on=$("date").value;
-   await check(db.from("transactions").insert({...scoped,wallet_id:$("wallet").value,category_id:$("category").value||null,kind,amount:Number($("amount").value),note:$("note").value,occurred_on}));
+   await check(db.from("transactions").insert({...scoped,wallet_id:$("wallet").value,category_id:$("category").value||null,performed_by_user_id:$("performedBy").value,kind,amount:Number($("amount").value),note:$("note").value,occurred_on}));
    if(kind==="expense"&&occurred_on===today()&&reminderPref()!=="off"&&!$("dailyReminder")?.hidden)setReminder(occurred_on);
    month=occurred_on.slice(0,7);if(names[tab])tab="transactions";
   });
@@ -699,15 +700,16 @@ function openModal(type,record=null){
   if(!(owner()||record.created_by===session.user.id))throw Error("Bạn không có quyền sửa giao dịch này.");
   body.innerHTML=`<div class="segments"><button type="button" id="expense" class="${record.kind==="expense"?"on":""}">${I("ArrowUp",17)}Chi tiền</button><button type="button" id="income" class="${record.kind==="income"?"on":""}">${I("ArrowDown",17)}Thu tiền</button></div>
   ${amount("Số tiền (đ)",record.amount)}${field("Danh mục",'<select id="category"></select>')}
+  ${field("Người thực tế chi / nhận",'<select id="performedBy">'+members.map(m=>'<option value="'+esc(m.user_id)+'">'+esc(m.display_name||"Thành viên")+'</option>').join("")+'</select>')}
   ${field(scope==="family"?"Ví chung":"Ví riêng",'<select id="wallet" required>'+options(vw)+'</select>')}
   ${field("Ngày giao dịch",'<input type="date" id="date" required value="'+esc(record.occurred_on)+'">')}${field("Ghi chú",'<input id="note" placeholder="Nhập ghi chú (tùy chọn)" value="'+esc(record.note||"")+'">')}`;
   let kind=record.kind;
   const choose=k=>{kind=k;$("expense").classList.toggle("on",k==="expense");$("income").classList.toggle("on",k==="income");$("category").innerHTML='<option value="">Không phân loại</option>'+categoryOptions(cats.filter(c=>c.kind===k));};
-  choose(kind);$("category").value=record.category_id||"";$("wallet").value=record.wallet_id;
+  choose(kind);$("category").value=record.category_id||"";$("wallet").value=record.wallet_id;$("performedBy").value=record.performed_by_user_id||record.created_by;
   $("income").onclick=()=>choose("income");$("expense").onclick=()=>choose("expense");
   save("Lưu thay đổi",async()=>{
    const occurred_on=$("date").value;
-   const updated=await check(db.from("transactions").update({kind,amount:Number($("amount").value),category_id:$("category").value||null,wallet_id:$("wallet").value,occurred_on,note:$("note").value}).eq("id",record.id).eq("family_id",family.id).select("id"));
+   const updated=await check(db.from("transactions").update({kind,amount:Number($("amount").value),category_id:$("category").value||null,performed_by_user_id:$("performedBy").value,wallet_id:$("wallet").value,occurred_on,note:$("note").value}).eq("id",record.id).eq("family_id",family.id).select("id"));
    if(!updated?.length)throw Error("Không thể sửa giao dịch. Bạn có thể không có quyền chỉnh sửa.");
    month=occurred_on.slice(0,7);tab="transactions";
   });
