@@ -320,3 +320,9 @@ dialog button[hidden]{display:none}
 .memberReportDetail .tx{padding:9px 0}
 .memberReportDetail .txmeta small:last-child{display:none}
 @media(max-width:420px){.memberReportName{grid-template-columns:32px minmax(0,1fr);column-gap:7px}.memberReportName i{width:32px;height:32px}.memberReportTotals{font-size:12px}}
+
+/* Soft color emphasis for income and expense transaction rows */
+.tx.tx-income{background:linear-gradient(110deg,#eff9ed 0%,#f8fcf6 100%);border:1px solid #cce8c8;border-radius:14px;padding:12px 12px;margin:8px 0}
+.tx.tx-expense{background:linear-gradient(110deg,#fff0f3 0%,#fff8f9 100%);border:1px solid #f5d0da;border-radius:14px;padding:12px 12px;margin:8px 0}
+.tx.tx-income .positive{color:#218044}
+.tx.tx-expense .negative{color:#b52b50}
