@@ -530,6 +530,31 @@ function deleteTransaction(record){
   await load();
  });
 }
+
+function notificationCenter(body){
+ let filter="all";
+ const render=()=>{
+  const rows=notifications.filter(n=>filter==="all"||(filter==="unread"&&!n.read_at)||(filter==="read"&&n.read_at));
+  const unread=notifications.filter(n=>!n.read_at).length;
+  body.innerHTML='<div class="notificationTools"><div class="segments"><button type="button" data-nfilter="all" class="'+(filter==="all"?"on":"")+'">Tất cả</button><button type="button" data-nfilter="unread" class="'+(filter==="unread"?"on":"")+'">Chưa đọc ('+unread+')</button><button type="button" data-nfilter="read" class="'+(filter==="read"?"on":"")+'">Đã đọc</button></div><button type="button" class="link" id="readAll" '+(unread?"":"disabled")+'>Đọc tất cả</button></div>'+
+   (rows.map(n=>'<button type="button" class="notificationItem '+(n.read_at?"isRead":"isUnread")+'" data-notification-id="'+esc(n.id)+'"><span class="notificationIcon">'+I(n.type==="reminder"?"BellRing":n.type==="budget"?"ChartNoAxesCombined":"Info",20)+'</span><span class="notificationCopy"><b>'+esc(n.title)+'</b><span>'+esc(n.body)+'</span><small>'+new Date(n.created_at).toLocaleString("vi-VN",{dateStyle:"short",timeStyle:"short"})+'</small></span>'+(n.read_at?"":'<i class="unreadDot"></i>')+'</button>').join("")||empty(filter==="unread"?"Bạn đã đọc hết thông báo.":"Chưa có thông báo nào."))+
+   '<button type="button" class="secondary notificationReminder" id="dailySettings">'+I("BellRing",18)+' Nhắc nhập chi tiêu lúc 21:00</button>';
+  body.querySelectorAll("[data-nfilter]").forEach(b=>b.onclick=()=>{filter=b.dataset.nfilter;render()});
+  $("readAll").onclick=async()=>{
+   const ids=notifications.filter(n=>!n.read_at).map(n=>n.id);if(!ids.length)return;
+   $("readAll").disabled=true;
+   try{const at=new Date().toISOString();await check(db.from("cherry_notifications").update({read_at:at}).in("id",ids).eq("user_id",session.user.id));notifications=notifications.map(n=>n.read_at?n:{...n,read_at:at});updateBellCount();render()}
+   catch(e){msg(e.message||"Chưa thể đánh dấu đã đọc.",true);$("readAll").disabled=false}
+  };
+  body.querySelectorAll("[data-notification-id]").forEach(b=>b.onclick=async()=>{
+   const n=notifications.find(x=>x.id===b.dataset.notificationId);if(!n)return;
+   if(!n.read_at){try{const at=new Date().toISOString();await check(db.from("cherry_notifications").update({read_at:at}).eq("id",n.id).eq("user_id",session.user.id));n.read_at=at;updateBellCount();render()}catch(e){msg(e.message||"Chưa thể cập nhật trạng thái.",true);return}}
+   if(n.target==="expense"){modal.close();modal.remove();openModal("tx")}
+  });
+  $("dailySettings").onclick=()=>{modal.close();modal.remove();openModal("reminder")};
+ };
+ render();
+}
 function openModal(type,record=null){
  const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví"}[type];
  root.insertAdjacentHTML("beforeend",`<dialog aria-labelledby="modalTitle" id="modal"><div class="bar"><h2 id="modalTitle">${title}</h2><button class="round" id="close" aria-label="Đóng">${I("X")}</button></div><div id="modalBody"></div>${notice}</dialog>`);
@@ -609,10 +634,7 @@ function openModal(type,record=null){
   const items=visibleTx().filter(t=>t.wallet_id===record.id);
   body.innerHTML=`<h3>${esc(record.name)}</h3>${sums(sum(items,"income"),sum(items,"expense"))}<h3>Giao dịch gần đây</h3>${items.slice(0,10).map(txRow).join("")||empty("Chưa có giao dịch.")}`;
  }else if(type==="alerts"){
-  const alerts=currentBudgets().map(b=>budgetStats(b,list)).filter(b=>b.pct>=80);
-  body.innerHTML=`<p>${periodText(month)} · ${scope==="family"?"Sổ chung":"Sổ riêng"}</p>`+(alerts.map(b=>`<div class="member">${categoryIcon(b.name)}<div><b>${esc(b.name)}</b><small>${money(b.used)} / ${money(b.limit)}</small></div><strong class="negative">${b.pct}%</strong></div>`).join("")||empty("Chưa có hạn mức nào đạt 80%."));
-  body.insertAdjacentHTML("beforeend",btn("Nhắc nhập chi tiêu lúc 21:00","BellRing","dailySettings","secondary"));
-  $("dailySettings").onclick=()=>{modal.close();modal.remove();openModal("reminder")};
+  notificationCenter(body);
  }else if(type==="invite"){
   body.innerHTML='<p>Gửi mã cho người thân để họ tham gia sổ chung.</p>'+btn("Tạo mã mời","QrCode","makeInvite");
   $("makeInvite").onclick=()=>run("makeInvite",async()=>{
