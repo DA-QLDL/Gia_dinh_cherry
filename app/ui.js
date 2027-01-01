@@ -79,7 +79,7 @@ async function run(id,action){
  const button=$(id);if(button?.disabled)return;
  if(button)button.disabled=true;
  msg("Đang xử lý…");
- try{await action()}catch(e){msg(e.message||"Không thể kết nối. Vui lòng thử lại.",true)}
+ try{await action();if($("notice")?.textContent==="Đang xử lý…")msg("Thao tác đã hoàn tất thành công.")}catch(e){msg(e.message||"Không thể kết nối. Vui lòng thử lại.",true)}
  finally{if(button)button.disabled=false}
 }
 async function check(request){const {data,error}=await request;if(error)throw error;return data}
@@ -737,7 +737,7 @@ function familyPage(){
   if(owner())$("invite").onclick=()=>openModal("invite");
   root.querySelectorAll("[data-member-role]").forEach(sel=>sel.onchange=()=>{const saveBtn=root.querySelector('[data-save-member="'+sel.dataset.memberRole+'"]');if(saveBtn)saveBtn.disabled=sel.value===sel.dataset.originalRole;});
   root.querySelectorAll("[data-save-member]").forEach(b=>b.onclick=()=>run(b.id,async()=>{const sel=root.querySelector('[data-member-role="'+b.dataset.saveMember+'"]');if(!sel)return;const selectedRole=sel.value;const updated=await check(db.from("family_members").update({role:selectedRole}).eq("family_id",family.id).eq("user_id",sel.dataset.memberRole).select("id"));if(!updated?.length)throw Error("Không thể cập nhật vai trò. Máy chủ không xác nhận thay đổi.");await load();msg("Đã lưu vai trò thành viên thành công.")}));
-  root.querySelectorAll("[data-remove-member]").forEach(b=>b.onclick=()=>{if(!confirm("Gỡ thành viên này khỏi gia đình?"))return;run("removeMember",async()=>{const removed=await check(db.from("family_members").delete().eq("family_id",family.id).eq("user_id",b.dataset.removeMember).select("id"));if(!removed?.length)throw Error("Không thể gỡ thành viên.");await load()})});
+  root.querySelectorAll("[data-remove-member]").forEach(b=>b.onclick=async()=>{if(!await appConfirm({title:"Gỡ thành viên?",message:"Bạn có chắc muốn gỡ thành viên này khỏi gia đình?",confirmText:"Gỡ thành viên",danger:true}))return;run("removeMember",async()=>{const removed=await check(db.from("family_members").delete().eq("family_id",family.id).eq("user_id",b.dataset.removeMember).select("id"));if(!removed?.length)throw Error("Không thể gỡ thành viên. Máy chủ không xác nhận thay đổi.");await load();msg("Đã gỡ thành viên khỏi gia đình.")})});
  }else{
   $("page").innerHTML=title+`<section class="panel actions">${row("info","House","Thông tin gia đình")}${owner()?row("familyAvatar","Pencil","Đổi ảnh gia đình"):""}${row("personalAvatar","UserRound","Đổi ảnh cá nhân")}${row("reminder","BellRing","Nhắc nhập chi tiêu lúc 21:00")}${owner()?row("invite","QrCode","Mã mời tham gia"):""}${row("members","UsersRound","Thành viên và vai trò")}${row("sync","Cloud","Đồng bộ dữ liệu")}${row("install","Smartphone","Cài đặt ứng dụng")}${row("account","UserRound","Tài khoản của tôi")}</section>`;
   if(owner())$("invite").onclick=()=>openModal("invite");$("members").onclick=()=>go("members");if(owner())$("familyAvatar").onclick=()=>openModal("photo","family");$("personalAvatar").onclick=()=>openModal("photo","person");
