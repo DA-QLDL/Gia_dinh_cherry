@@ -1101,7 +1101,7 @@ function openModal(type,record=null){
  }else if(type==="sync"){
   body.innerHTML='<p>Dữ liệu được lưu trong tài khoản của bạn. Tải lại để cập nhật các thay đổi từ thành viên khác.</p>'+btn("Tải lại dữ liệu","RefreshCw","syncNow");
   $("syncNow").onclick=()=>{modal.close();load()};
- }else if(type==="info")body.innerHTML=`<h3>${esc(family.name)}</h3><p>${members.length} thành viên · ${owner()?"Chủ gia đình":"Thành viên"}</p>`;
+ }else if(type==="info")body.innerHTML=`<h3>${esc(family.name)}</h3><p>${members.length} thành viên · ${owner()?"Chủ gia đình":"Thành viên"}</p><div class="familyInfoMembers">${members.map(m=>`<div class="familyInfoMember"><span class="familyInfoAvatar">${photoTag(picture("person",m.user_id))||esc((m.display_name||"T").trim().charAt(0).toUpperCase())}</span><div><b>${esc(m.display_name||"Chưa đặt tên")}</b><small>${m.role==="owner"?"Chủ gia đình":roleLabel(m.role)}</small></div></div>`).join("")}</div>`;
  else if(type==="account"){
   body.innerHTML=`<div class="familyPhoto">${photoTag(picture("person",session.user.id))}</div><h3>${esc(displayName())}</h3><p>${esc(session.user.email)}</p>`+btn("Đổi ảnh cá nhân","Pencil","editProfile","secondary");
   $("editProfile").onclick=()=>{modal.close();modal.remove();openModal("photo","person")};
