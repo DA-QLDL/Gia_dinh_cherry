@@ -116,7 +116,9 @@ async function load(){
   appView();processPushLink();
  }catch(e){
   if(session?.user.id!==user)return;
-  root.innerHTML=`<main class="setup"><section class="box">${brand()}<h2>Không thể tải dữ liệu</h2><p>${esc(e.message)}</p>${btn("Thử lại","RefreshCw","retry")}${btn("Đăng xuất","LogOut","logout","plain")}</section></main>`;
+  const offline=typeof navigator!=="undefined"&&navigator.onLine===false||e instanceof TypeError&&/fetch|network|load failed/i.test(e.message||"");
+  const errorText=offline?"Không có kết nối internet. Vui lòng kiểm tra mạng rồi thử lại.":e.message;
+  root.innerHTML=`<main class="setup"><section class="box">${brand()}<h2>Không thể tải dữ liệu</h2><p>${esc(errorText)}</p>${btn("Thử lại","RefreshCw","retry")}${btn("Đăng xuất","LogOut","logout","plain")}</section></main>`;
   $("retry").onclick=load;$("logout").onclick=logout;
  }finally{busy=false}
 }
@@ -360,8 +362,10 @@ function transactions(mt,inc,out){
  const refresh=()=>{
   const text=$("query").value.trim().toLowerCase();
   list=mt.filter(t=>(filter==="all"||t.kind===filter)&&[t.note,catName(t.category_id),t.amount,money(t.amount)].join(" ").toLowerCase().includes(text));
-  $("list").innerHTML=list.map(txRow).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
+  $("list").innerHTML=list.map(t=>txRow(t)+(owner()||t.created_by===session.user.id?`<div class="txActions"><button class="link" data-edit-transaction="${esc(t.id)}">Sửa</button><button class="link danger" data-delete-transaction="${esc(t.id)}">Xóa</button></div>`:"")).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
   $("count").textContent=list.length+" giao dịch";$("export").disabled=!list.length;
+  page.querySelectorAll("[data-edit-transaction]").forEach(b=>b.onclick=()=>{const item=list.find(t=>String(t.id)===b.dataset.editTransaction);if(item)openModal("editTx",item)});
+  page.querySelectorAll("[data-delete-transaction]").forEach(b=>b.onclick=()=>{const item=list.find(t=>String(t.id)===b.dataset.deleteTransaction);if(item)deleteTransaction(item)});
  };
  $("query").oninput=refresh;
  const filters=page.querySelectorAll("[data-filter]");
@@ -460,8 +464,17 @@ function logout(){
  modal.showModal();
 }
 const options=items=>items.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+function deleteTransaction(record){
+ if(!(owner()||record.created_by===session.user.id))return;
+ if(!window.confirm("Bạn có chắc muốn xóa khoản giao dịch này? Thao tác này không thể hoàn tác."))return;
+ run("deleteTx_"+record.id,async()=>{
+  const removed=await check(db.from("transactions").delete().eq("id",record.id).eq("family_id",family.id).select("id"));
+  if(!removed?.length)throw Error("Không thể xóa giao dịch. Bạn có thể không có quyền xóa.");
+  await load();
+ });
+}
 function openModal(type,record=null){
- const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",tx:"Thêm giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo ngân sách",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví"}[type];
+ const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo ngân sách",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví"}[type];
  root.insertAdjacentHTML("beforeend",`<dialog aria-labelledby="modalTitle" id="modal"><div class="bar"><h2 id="modalTitle">${title}</h2><button class="round" id="close" aria-label="Đóng">${I("X")}</button></div><div id="modalBody"></div>${notice}</dialog>`);
  const modal=$("modal"),body=$("modalBody");
  $("close").onclick=()=>modal.close();
@@ -494,6 +507,23 @@ function openModal(type,record=null){
   const choose=k=>{kind=k;$("expense").classList.toggle("on",k==="expense");$("income").classList.toggle("on",k==="income");$("category").innerHTML='<option value="">Không phân loại</option>'+options(cats.filter(c=>c.kind===k))};
   $("income").onclick=()=>choose("income");$("expense").onclick=()=>choose("expense");choose("expense");
   if(!vw.length){$("save").disabled=true;body.insertAdjacentHTML("beforeend",btn("Tạo ví trước","Wallet","firstWallet","secondary"));$("firstWallet").onclick=()=>{modal.close();modal.remove();openModal("wallet")}}
+ }else if(type==="editTx"){
+  const vw=visibleWallets();
+  if(!(owner()||record.created_by===session.user.id))throw Error("Bạn không có quyền sửa giao dịch này.");
+  body.innerHTML=`<div class="segments"><button type="button" id="expense" class="${record.kind==="expense"?"on":""}">${I("ArrowUp",17)}Chi tiền</button><button type="button" id="income" class="${record.kind==="income"?"on":""}">${I("ArrowDown",17)}Thu tiền</button></div>
+  ${amount("Số tiền (đ)",record.amount)}${field("Danh mục",'<select id="category"></select>')}
+  ${field(scope==="family"?"Ví chung":"Ví riêng",'<select id="wallet" required>'+options(vw)+'</select>')}
+  ${field("Ngày giao dịch",'<input type="date" id="date" required value="'+esc(record.occurred_on)+'">')}${field("Ghi chú",'<input id="note" placeholder="Nhập ghi chú (tùy chọn)" value="'+esc(record.note||"")+'">')}`;
+  let kind=record.kind;
+  const choose=k=>{kind=k;$("expense").classList.toggle("on",k==="expense");$("income").classList.toggle("on",k==="income");$("category").innerHTML='<option value="">Không phân loại</option>'+options(cats.filter(c=>c.kind===k));};
+  choose(kind);$("category").value=record.category_id||"";$("wallet").value=record.wallet_id;
+  $("income").onclick=()=>choose("income");$("expense").onclick=()=>choose("expense");
+  save("Lưu thay đổi",async()=>{
+   const occurred_on=$("date").value;
+   const updated=await check(db.from("transactions").update({kind,amount:Number($("amount").value),category_id:$("category").value||null,wallet_id:$("wallet").value,occurred_on,note:$("note").value}).eq("id",record.id).eq("family_id",family.id).select("id"));
+   if(!updated?.length)throw Error("Không thể sửa giao dịch. Bạn có thể không có quyền chỉnh sửa.");
+   month=occurred_on.slice(0,7);tab="transactions";
+  });
  }else if(type==="wallet"){
   body.innerHTML=field("Tên ví",'<input id="walletName" required placeholder="Tiền mặt, ngân hàng…">')+field("Phạm vi",'<select id="walletScope"><option value="family">Ví chung gia đình</option><option value="personal">Ví cá nhân của tôi</option></select>');
   save("Tạo ví",async()=>{
