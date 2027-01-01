@@ -699,7 +699,7 @@ function openModal(type,record=null){
   ${field(scope==="family"?"Ví chung":"Ví riêng",'<select id="wallet" required>'+options(vw)+'</select>')}
   ${field("Ngày giao dịch",'<input type="date" id="date" required value="'+esc(record.occurred_on)+'">')}${field("Ghi chú",'<input id="note" placeholder="Nhập ghi chú (tùy chọn)" value="'+esc(record.note||"")+'">')}`;
   let kind=record.kind;
-  const choose=k=>{kind=k;$("expense").classList.toggle("on",k==="expense");$("income").classList.toggle("on",k==="income");$("category").innerHTML='<option value="">Không phân loại</option>'+options(cats.filter(c=>c.kind===k));};
+  const choose=k=>{kind=k;$("expense").classList.toggle("on",k==="expense");$("income").classList.toggle("on",k==="income");$("category").innerHTML='<option value="">Không phân loại</option>'+categoryOptions(cats.filter(c=>c.kind===k));};
   choose(kind);$("category").value=record.category_id||"";$("wallet").value=record.wallet_id;
   $("income").onclick=()=>choose("income");$("expense").onclick=()=>choose("expense");
   save("Lưu thay đổi",async()=>{
