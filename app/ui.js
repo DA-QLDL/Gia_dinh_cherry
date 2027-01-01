@@ -48,7 +48,7 @@ function breakdown(items,small=false){
  <div class="legend">${rows.map(([key,v],i)=>`<div><i style="background:${colors[i%colors.length]}"></i><span>${esc(key)}</span>${small?"":"<b>"+money(v)+"</b>"}<strong>${Math.round(v/total*100)}%</strong></div>`).join("")}</div></div>`;
 }
 let db,session=null,family=null,members=[],wallets=[],cats=[],tx=[],budgets=[],notifications=[],tab="overview",scope="family",month=today().slice(0,7),busy=false,hidden=false,period="month",authScreen="intro";
-let realtimeChannel=null,realtimeFamilyId=null,realtimeTimer=null,realtimeQueued=false,realtimePoll=null;
+let realtimeChannel=null,realtimeFamilyId=null,realtimeTimer=null,realtimeQueued=false,realtimePoll=null,budgetBalanceYear=null;
 
 const catName=id=>cats.find(c=>c.id===id)?.name||"Khác";
 const visibleWallets=()=>wallets.filter(w=>w.scope===scope&&(scope==="family"||w.owner_user_id===session.user.id));
@@ -413,7 +413,7 @@ function appView(){
   showBalance();$("eye").onclick=()=>{hidden=!hidden;showBalance()};
  }else if(tab==="transactions")transactions(mt,inc,out);
  else if(tab==="wallets")walletPage(vw,vt);
- else if(tab==="budgets")budgetPage(mt,out);
+ else if(tab==="budgets"){if(budgetBalanceYear!==null)budgetBalancePage(budgetBalanceYear);else budgetPage(mt,out);}
  else if(isReport)report(vt);
  else if(tab==="family"){
   page.innerHTML=`<div class="functionGrid">${[...nav.slice(1,5),["family","Sổ chung","BookOpen","green","Chi tiêu gia đình"],["personal","Sổ riêng","BookLock","violet","Chi tiêu cá nhân"],...nav.slice(6)].map(n=>quick(n,true)).join("")}</div>
@@ -516,8 +516,8 @@ function budgetBalancePage(year){
  '<section class="panel balanceTablePanel"><div class="bar"><h3>Chi tiết từng tháng</h3><small>'+(scope==='family'?'Sổ chung':'Sổ riêng')+'</small></div><div class="balanceTableWrap"><table class="balanceTable"><thead><tr><th>Tháng</th><th>Ngân sách mới</th><th>Đã chi</th><th>Dư tăng/giảm</th><th>Số dư lũy kế</th></tr></thead><tbody>'+
  (history.map(x=>'<tr><td>Tháng '+x.ym.slice(5,7)+'</td><td>'+money(x.budget)+'</td><td>'+money(x.spent)+'</td><td class="'+(x.net>=0?'positive':'negative')+'">'+(x.net>0?'+':'')+money(x.net)+'</td><td class="positive">'+money(x.closing)+'</td></tr>').join('')||'<tr><td colspan="5">'+empty('Chưa có dữ liệu ngân sách trong năm này.')+'</td></tr>')+'</tbody></table></div><small class="balanceExplain">“Dư tăng/giảm” là thay đổi ròng trong tháng sau khi tính chi tiêu và phần dư chuyển tiếp. “Số dư lũy kế” là số còn lại thực tế để chuyển sang tháng kế tiếp.</small></section>'+
  '<button type="button" class="secondary" id="backBudget">'+I('ArrowLeft',18)+' Quay lại ngân sách</button>';
- $('balanceYear').onchange=()=>budgetBalancePage(Number($('balanceYear').value));
- $('backBudget').onclick=()=>{const items=visibleTx().filter(t=>t.occurred_on?.startsWith(month));budgetPage(items,sum(items,'expense'))};
+ $('balanceYear').onchange=()=>{budgetBalanceYear=Number($('balanceYear').value);budgetBalancePage(budgetBalanceYear)};
+ $('backBudget').onclick=()=>{budgetBalanceYear=null;const items=visibleTx().filter(t=>t.occurred_on?.startsWith(month));budgetPage(items,sum(items,'expense'))};
 }
 function budgetPage(mt,out){
  const bs=currentBudgets(),overall=bs.find(b=>!b.category_id),carry=budgetCarryovers();
@@ -538,7 +538,7 @@ function budgetPage(mt,out){
   return `<div class="budgetRow">${categoryIcon(name)}<div><b>${esc(name)}</b><small>${money(used)} / ${money(available)}</small>${extra?'<small class="carryInline">Gồm '+money(extra)+' chuyển từ tháng trước</small>':""}<div class="track"><i class="${actualPct>=100?"over":actualPct>=80?"near":""}" style="width:${Math.min(100,actualPct)}%"></i></div></div><strong class="${actualPct>=100?"negative":""}">${actualPct}%</strong><button class="round" data-edit="${i}" aria-label="Sửa ngân sách ${esc(name)}">${I("Pencil",17)}</button></div>`
  }).join("")||empty(carryTotal?"Chưa đặt hạn mức mới; số dư chuyển tiếp vẫn được giữ.":"Chưa có ngân sách cho tháng này.")}</section>`;
  $("newBudget").onclick=()=>openModal("budget");
- $("openBalance").onclick=()=>budgetBalancePage(Number(month.slice(0,4)));
+ $("openBalance").onclick=()=>{budgetBalanceYear=Number(month.slice(0,4));budgetBalancePage(budgetBalanceYear)};
  root.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openModal("budget",bs[Number(b.dataset.edit)]));
 }
 function report(vt){
