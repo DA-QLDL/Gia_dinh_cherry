@@ -414,6 +414,13 @@ function report(vt){
  const year=Number(month.slice(0,4)),m=Number(month.slice(5)),q=Math.ceil(m/3);
  const items=vt.filter(t=>period==="month"?t.occurred_on?.startsWith(month):t.occurred_on?.startsWith(year+"-")&&(period==="year"||Math.ceil(Number(t.occurred_on.slice(5,7))/3)===q));
  const income=sum(items,"income"),expense=sum(items,"expense");
+ const memberStats=members.map(member=>{
+  const memberItems=items.filter(t=>t.created_by===member.user_id);
+  return {id:member.user_id,name:member.display_name||"Thành viên",items:memberItems,income:sum(memberItems,"income"),expense:sum(memberItems,"expense")};
+ });
+ const unassigned=items.filter(t=>!members.some(member=>member.user_id===t.created_by));
+ if(unassigned.length)memberStats.push({id:"unknown",name:"Không xác định",items:unassigned,income:sum(unassigned,"income"),expense:sum(unassigned,"expense")});
+ const memberRows=memberStats.map((member,index)=>`<details class="memberReportRow"><summary><span class="memberReportName"><i>${esc((member.name||"T").slice(0,1).toUpperCase())}</i><b>${esc(member.name)}</b><small>${member.items.length} giao dịch</small></span><span class="memberReportTotals"><b class="positive">+${money(member.income)}</b><b class="negative">−${money(member.expense)}</b></span></summary><div class="memberReportDetail">${member.items.length?member.items.map(txRow).join(""):empty("Chưa có giao dịch trong kỳ này.")}</div></details>`).join("");
  const months=Array.from({length:period==="month"?6:period==="quarter"?3:12},(_,i)=>{
   const d=new Date(year,(period==="month"?m-6:period==="quarter"?q*3-3:0)+i,1),key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
   const list=vt.filter(t=>t.occurred_on?.startsWith(key));return {key,inc:sum(list,"income"),out:sum(list,"expense")};
@@ -422,6 +429,7 @@ function report(vt){
  const chart=`<div class="chart">${months.map(x=>`<button data-month="${x.key}" title="${periodText(x.key)}: Thu ${money(x.inc)}, chi ${money(x.out)}"><div><i style="height:${x.inc/max*100}%"></i><i style="height:${x.out/max*100}%"></i></div><small>${Number(x.key.slice(5))}</small></button>`).join("")}</div>`;
  $("page").innerHTML=`<div class="segments period">${["month","quarter","year"].map((v,i)=>`<button data-period="${v}" class="${v===period?"on":""}">${["Tháng","Quý","Năm"][i]}</button>`).join("")}</div>
  ${sums(income,expense)}<div class="net"><b>Thu trừ chi</b><strong>${money(income-expense)}</strong></div>
+ ${panel("Thu / Chi theo thành viên",`<div class="memberReportLegend"><span>Thành viên</span><span>Thu / Chi</span></div>${memberRows||empty("Chưa có thành viên.")}`)}
  ${panel("Chi tiêu theo danh mục",breakdown(items))}
  ${panel("Thu và chi theo tháng",'<div class="chartKey"><span>Thu</span><span>Chi</span></div>'+chart)}`;
  root.querySelectorAll("[data-period]").forEach(b=>b.onclick=()=>{period=b.dataset.period;appView()});
