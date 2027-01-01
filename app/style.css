@@ -332,3 +332,12 @@ dialog button[hidden]{display:none}
 .txmeta .txCreator.income{color:#237b33}
 .txmeta .txCreator.expense{color:#c32249}
 .txmeta .txCreator b{font-weight:800}
+
+/* Restore the original transaction list; highlight only the payer/receiver line */
+.tx.tx-income,.tx.tx-expense{background:transparent;border:0;border-radius:0;padding:12px 0;margin:0}
+.tx.tx-income .positive{color:#237b33}
+.tx.tx-expense .negative{color:#c32249}
+.txmeta .txCreator{font-weight:650;margin-top:5px}
+.txmeta .txCreator.income{color:#237b33}
+.txmeta .txCreator.expense{color:#c32249}
+.txmeta .txCreator b{font-weight:800}
