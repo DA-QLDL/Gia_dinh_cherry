@@ -423,6 +423,7 @@ function appView(){
   page.innerHTML=`<section class="hero"><div class="house"></div><div class="balance"><div><small>Tổng số dư</small><strong id="balance"></strong></div><button class="round" id="eye"></button></div></section>
   ${sums(inc,out,now)}
   <div class="net"><b>Thu trừ chi trong ${now}</b><strong class="${inc>=out?"positive":"negative"}">${money(inc-out)}</strong></div>
+  ${wealthOverview(vw,vt)}
   <div class="shortcuts">${[nav[1],nav[3],nav[2],nav[4]].map(n=>quick(n)).join("")}</div>
   <div class="homeGrid">${panel("Chi tiêu theo danh mục",breakdown(mt,true),"reports")}${panel("Giao dịch gần đây",mt.slice(0,5).map(txRow).join("")||empty("Chưa có giao dịch trong tháng này."),"transactions")}</div>`;
   const showBalance=()=>{$("balance").textContent=hidden?"••••••••":money(bal);$("eye").innerHTML=I(hidden?"EyeOff":"Eye");$("eye").setAttribute("aria-label",hidden?"Hiện số dư":"Ẩn số dư")};
@@ -532,6 +533,20 @@ function savingsPage(){
  $("newGoal").onclick=()=>openModal("goal");
  root.querySelectorAll("[data-goal-entry]").forEach(b=>b.onclick=()=>openModal("goalEntry",rows.find(g=>g.id===b.dataset.goalEntry)));
  root.querySelectorAll("[data-goal-history]").forEach(b=>b.onclick=()=>openModal("goalHistory",rows.find(g=>g.id===b.dataset.goalHistory)));
+}
+function wealthOverview(vw,vt){
+ const inScope=r=>r.scope===scope&&(scope==="family"||r.user_id===session.user.id);
+ const assetTotal=assets.filter(a=>inScope(a)&&a.status==="owned").reduce((n,a)=>n+Number(a.current_value||0),0);
+ const receivable=debts.filter(d=>inScope(d)&&d.status==="open"&&d.direction==="lent").reduce((n,d)=>n+Number(d.remaining_amount||0),0);
+ const borrowed=debts.filter(d=>inScope(d)&&d.status==="open"&&d.direction==="borrowed").reduce((n,d)=>n+Number(d.remaining_amount||0),0);
+ const installmentDebt=installments.filter(p=>inScope(p)&&p.status==="open").reduce((n,p)=>n+Number(p.monthly_amount||0)*Math.max(0,Number(p.total_installments)-Number(p.paid_installments)),0);
+ const cash=vw.reduce((n,w)=>n+Number(w.opening_balance||0),0)+sum(vt,"income")-sum(vt,"expense");
+ const net=cash+assetTotal+receivable-borrowed-installmentDebt;
+ const saved=goals.filter(inScope).filter(g=>g.status!=="paused").reduce((n,g)=>n+Number(g.current_amount||0),0);
+ const months=Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(5-i));return d.toLocaleDateString("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"}).slice(0,7)});
+ const stats=months.map(m=>({m,inc:sum(vt.filter(t=>t.occurred_on?.startsWith(m)),"income"),out:sum(vt.filter(t=>t.occurred_on?.startsWith(m)),"expense")}));
+ const max=Math.max(1,...stats.flatMap(x=>[x.inc,x.out]));
+ return '<section class="wealthPanel"><div class="wealthHeading"><div><small>TỔNG QUAN TÀI CHÍNH</small><h3>Tài sản ròng ước tính</h3></div><span class="wealthIcon">'+I("ChartNoAxesCombined",22)+'</span></div><strong class="wealthNet '+(net>=0?"positive":"negative")+'">'+money(net)+'</strong><div class="wealthGrid"><div><small>Tiền trong ví</small><b>'+money(cash)+'</b></div><div><small>Tài sản đang sở hữu</small><b>'+money(assetTotal)+'</b></div><div><small>Khoản cho vay còn thu</small><b>'+money(receivable)+'</b></div><div><small>Nợ vay còn lại</small><b class="negative">'+money(borrowed)+'</b></div><div><small>Trả góp còn lại</small><b class="negative">'+money(installmentDebt)+'</b></div></div><small class="wealthHint">Quỹ tiết kiệm theo dõi riêng: '+money(saved)+' · Không cộng vào tài sản ròng để tránh tính trùng.</small><div class="wealthChartTitle"><b>Thu – chi 6 tháng gần đây</b><small>Đơn vị: VNĐ</small></div><div class="wealthBars">'+stats.map(x=>'<div class="wealthMonth"><div class="wealthBarPair"><i title="Thu '+money(x.inc)+'" class="wealthIncome" style="height:'+Math.max(x.inc?3:0,x.inc/max*68)+'px"></i><i title="Chi '+money(x.out)+'" class="wealthExpense" style="height:'+Math.max(x.out?3:0,x.out/max*68)+'px"></i></div><small>'+x.m.slice(5)+'/'+x.m.slice(2,4)+'</small></div>').join("")+'</div><div class="wealthLegend"><span><i class="wealthIncome"></i>Thu</span><span><i class="wealthExpense"></i>Chi</span></div></section>';
 }
 function assetsPage(){
  const rows=assets.filter(a=>a.status==="owned"&&a.scope===scope&&(scope==="family"||a.user_id===session.user.id));
