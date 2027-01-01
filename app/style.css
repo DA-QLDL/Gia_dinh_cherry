@@ -285,3 +285,9 @@ dialog .brand img{width:84px}
 dialog button[hidden]{display:none}
 #pushStatus{font-size:15px;color:var(--muted);line-height:1.5;margin-bottom:4px}
 #stopPush{width:100%;margin-top:6px}
+
+/* Transaction actions */
+.txActions{display:flex;justify-content:flex-end;gap:10px;padding:0 0 10px;margin-top:-8px}
+.txActions button{font:inherit;font-size:14px;font-weight:700;padding:6px 12px;border-radius:10px;background:#eef6ed;color:#287443}
+.txActions button.danger{background:#fff0f2;color:#b52b50}
+.txActions button:active{transform:scale(.97)}
