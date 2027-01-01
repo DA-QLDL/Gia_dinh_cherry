@@ -535,7 +535,6 @@ function budgetPage(mt,out){
   return `<div class="budgetRow">${categoryIcon(name)}<div><b>${esc(name)}</b><small>${money(used)} / ${money(available)}</small>${extra?'<small class="carryInline">Gồm '+money(extra)+' chuyển từ tháng trước</small>':""}<div class="track"><i class="${actualPct>=100?"over":actualPct>=80?"near":""}" style="width:${Math.min(100,actualPct)}%"></i></div></div><strong class="${actualPct>=100?"negative":""}">${actualPct}%</strong><button class="round" data-edit="${i}" aria-label="Sửa ngân sách ${esc(name)}">${I("Pencil",17)}</button></div>`
  }).join("")||empty(carryTotal?"Chưa đặt hạn mức mới; số dư chuyển tiếp vẫn được giữ.":"Chưa có ngân sách cho tháng này.")}</section>`;
  $("newBudget").onclick=()=>openModal("budget");
- $("openBalance").onclick=()=>{budgetBalanceYear=Number(month.slice(0,4));budgetBalancePage(budgetBalanceYear)};
  root.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openModal("budget",bs[Number(b.dataset.edit)]));
 }
 function report(vt){
