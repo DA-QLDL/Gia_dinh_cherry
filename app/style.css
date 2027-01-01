@@ -342,3 +342,27 @@ dialog button[hidden]{display:none}
 .txmeta .txCreator.income{color:#237b33}
 .txmeta .txCreator.expense{color:#c32249}
 .txmeta .txCreator b{font-weight:800}
+
+
+/* Notification center */
+.bellButton{position:relative;overflow:visible}
+.bellCount{position:absolute;right:-5px;top:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:12px;background:#d92f58;color:#fff;border:2px solid #fff;font-size:11px;font-weight:800;line-height:15px;text-align:center}
+.notificationTools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 12px}
+.notificationTools .segments{min-width:0;flex:1;box-shadow:none}
+.notificationTools .segments button{padding:0 9px;font-size:13px;min-height:34px}
+.notificationTools .link{font-size:13px;white-space:nowrap;padding:5px}
+.notificationItem{display:flex;width:100%;align-items:flex-start;gap:12px;text-align:left;padding:14px 10px;border:0;border-radius:14px;background:#fff;color:var(--ink)}
+.notificationItem+.notificationItem{border-top:1px solid var(--line)}
+.notificationItem.isUnread{background:#f0f8ef}
+.notificationIcon{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:13px;background:#e2f1df;color:#287443}
+.notificationCopy{display:grid;gap:4px;min-width:0;flex:1}
+.notificationCopy b{font-size:15px}
+.notificationCopy>span{font-size:14px;color:#53645a;line-height:1.4}
+.notificationCopy small{font-size:12px;color:var(--muted)}
+.unreadDot{width:9px;height:9px;border-radius:50%;background:#23813c;flex:none;margin:7px 2px}
+.notificationReminder{width:100%;margin-top:14px;justify-content:center}
+@media(max-width:620px){
+ .notificationTools{align-items:flex-start;flex-direction:column}
+ .notificationTools .segments{width:100%}
+ .notificationTools .link{align-self:flex-end}
+}
