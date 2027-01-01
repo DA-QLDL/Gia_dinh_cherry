@@ -306,12 +306,35 @@ function setReminder(value){
  try{localStorage.setItem(reminderKey(),value)}catch{}
  refreshReminder();
 }
+
+let reminderNoticePending="";
+async function createDailyNotification(date){
+ if(!db||!session||!family||reminderNoticePending===date)return;
+ reminderNoticePending=date;
+ try{
+  const {error}=await db.from("cherry_notifications").upsert({
+   family_id:family.id,user_id:session.user.id,type:"reminder",
+   title:"Nhắc nhập chi tiêu",body:"Cherry nhắc bạn nhập các khoản chi tiêu hôm nay.",
+   target:"expense",dedupe_key:"daily-expense-"+date
+  },{onConflict:"user_id,dedupe_key",ignoreDuplicates:true});
+  if(error)throw error;
+  notifications=await check(db.from("cherry_notifications").select("*").eq("family_id",family.id).eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(100));
+  updateBellCount();
+ }catch(e){console.warn("Không lưu được thông báo nhắc chi tiêu:",e);reminderNoticePending="";}
+}
+function updateBellCount(){
+ const bell=$("bell");if(!bell)return;
+ const count=notifications.filter(n=>!n.read_at).length;
+ bell.innerHTML=I("Bell",20)+(count?'<span class="bellCount">'+(count>99?"99+":count)+'</span>':"");
+ bell.setAttribute("aria-label",count?"Thông báo, "+count+" chưa đọc":"Thông báo");
+}
 function refreshReminder(now=new Date()){
  const bar=$("dailyReminder");if(!bar||!session||!family)return;
 
  const date=now.toLocaleDateString("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"});
  const hour=Number(now.toLocaleString("en-GB",{timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",hourCycle:"h23"}));
  const pref=reminderPref();
+ if(hour>=21&&pref!=="off")createDailyNotification(date);
  bar.hidden=hour<21||pref==="off"||pref===date;
 }
 function attachReminder(){
