@@ -615,3 +615,10 @@ dialog button[hidden]{display:none}
 .memberRole{max-width:138px;min-width:105px;padding:8px 7px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:12px}
 .member [data-remove-member]{font-size:12px;flex:none}
 @media(max-width:520px){.memberRole{max-width:112px;min-width:92px;font-size:11px}.member{gap:8px}}
+
+
+/* Phase 4.3: activity history */
+.activityRow{display:flex;gap:12px;align-items:flex-start;padding:13px 2px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.5}
+.activityRow:last-child{border-bottom:0}
+.activityDot{width:9px;height:9px;border-radius:50%;background:var(--accent);margin:6px 2px 0 3px;flex:none}
+.activityRow small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
