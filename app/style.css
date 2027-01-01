@@ -326,3 +326,9 @@ dialog button[hidden]{display:none}
 .tx.tx-expense{background:linear-gradient(110deg,#fff0f3 0%,#fff8f9 100%);border:1px solid #f5d0da;border-radius:14px;padding:12px 12px;margin:8px 0}
 .tx.tx-income .positive{color:#218044}
 .tx.tx-expense .negative{color:#b52b50}
+
+/* Highlight who received or paid each transaction */
+.txmeta .txCreator{font-weight:650;margin-top:5px}
+.txmeta .txCreator.income{color:#237b33}
+.txmeta .txCreator.expense{color:#c32249}
+.txmeta .txCreator b{font-weight:800}
