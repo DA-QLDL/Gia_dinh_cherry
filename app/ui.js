@@ -519,6 +519,32 @@ function budgetBalancePage(year){
  $('balanceYear').onchange=()=>{budgetBalanceYear=Number($('balanceYear').value);budgetBalancePage(budgetBalanceYear)};
  $('backBudget').onclick=()=>{budgetBalanceYear=null;const items=visibleTx().filter(t=>t.occurred_on?.startsWith(month));budgetPage(items,sum(items,'expense'))};
 }
+function fundBalancePage(vw,vt,year){
+ const opening=vw.reduce((s,w)=>s+Number(w.opening_balance||0),0);
+ const yearStart=String(year)+"-01-01";
+ const prior=vt.filter(t=>t.occurred_on&&t.occurred_on<yearStart);
+ const openingYear=opening+sum(prior,"income")-sum(prior,"expense");
+ const history=Array.from({length:12},(_,i)=>{
+  const m=String(i+1).padStart(2,"0"),key=year+"-"+m;
+  const items=vt.filter(t=>t.occurred_on?.startsWith(key));
+  const nextDate=new Date(Number(year),i+1,1).toISOString().slice(0,10);
+  const through=vt.filter(t=>t.occurred_on&&t.occurred_on<nextDate);
+  return {key,month:m,income:sum(items,"income"),expense:sum(items,"expense"),balance:opening+sum(through,"income")-sum(through,"expense")};
+ });
+ const currentYear=Number(today().slice(0,4)),currentMonth=Number(today().slice(5,7));
+ const upto=year<currentYear?12:year===currentYear?currentMonth:0;
+ const visible=history.slice(0,upto),last=visible.at(-1);
+ const yearItems=vt.filter(t=>t.occurred_on?.startsWith(String(year)+"-"));
+ const yearIncome=sum(yearItems,"income"),yearExpense=sum(yearItems,"expense");
+ const endLabel=year<currentYear?"Số dư cuối năm":"Số dư hiện tại";
+ const years=[...new Set([String(currentYear),...vt.map(t=>String(t.occurred_on||"").slice(0,4)).filter(y=>/^\\d{4}$/.test(y))])].sort().reverse();
+ $("page").innerHTML='<div class="fundBalanceHeading"><div><h3>Theo dõi số dư quỹ</h3><small>Tổng số tiền thực tế còn lại trong quỹ theo tháng và năm</small></div><label class="picker fundYearPicker"><span>Năm</span><select id="fundYear">'+years.map(y=>'<option value="'+y+'" '+(String(year)===y?'selected':'')+'>'+y+'</option>').join('')+'</select></label></div>'+
+ '<section class="panel fundSummary"><div><small>Số dư đầu năm</small><strong>'+money(openingYear)+'</strong></div><div><small>Tổng thu trong năm</small><strong class="positive">+'+money(yearIncome)+'</strong></div><div><small>Tổng chi trong năm</small><strong class="negative">−'+money(yearExpense)+'</strong></div><div class="fundClosing"><small>'+endLabel+' '+year+'</small><strong class="positive">'+money(last?.balance??openingYear)+'</strong></div><small class="balanceExplain">Đây là số dư tiền thực tế của các ví trong '+(scope==="family"?"Sổ chung":"Sổ riêng")+'. Số dư mỗi tháng đã bao gồm số dư chuyển từ tháng trước.</small></section>'+
+ '<section class="panel fundMonthPanel"><div class="bar"><h3>Số dư cuối từng tháng</h3><small>'+(scope==="family"?"Sổ chung":"Sổ riêng")+'</small></div><div class="fundMonthList">'+(visible.map(x=>'<article class="fundMonthCard"><div class="fundMonthTop"><b>Tháng '+x.month+'</b><strong class="positive">'+money(x.balance)+'</strong></div><div class="fundMonthFlow"><span>Thu <b class="positive">+'+money(x.income)+'</b></span><span>Chi <b class="negative">−'+money(x.expense)+'</b></span></div></article>').join('')||empty("Chưa có dữ liệu trong năm này."))+'</div><small class="balanceExplain">Số dư cuối tháng = số dư đầu kỳ + tổng thu − tổng chi. Các tháng sau tháng hiện tại chưa hiển thị.</small></section>'+
+ '<button type="button" class="secondary" id="backWallets">'+I("ArrowLeft",18)+' Quay lại Ví tiền</button>';
+ $("fundYear").onchange=()=>{fundBalanceYear=Number($("fundYear").value);fundBalancePage(visibleWallets(),visibleTx(),fundBalanceYear)};
+ $("backWallets").onclick=()=>{fundBalanceYear=null;walletPage(visibleWallets(),visibleTx())};
+}
 function budgetPage(mt,out){
  const bs=currentBudgets(),overall=bs.find(b=>!b.category_id),carry=budgetCarryovers();
  const priorOverall=carry.__overall||0;
@@ -532,7 +558,7 @@ function budgetPage(mt,out){
  $("page").innerHTML=`<section class="panel budgetTop"><div class="ring" style="background:conic-gradient(${pct>100?"#e33f60":"#4b9b30"} ${progress}%,#dff1d4 0)"><div><small>Đã chi</small><b class="negative">${money(out)}</b><small>${total?"/ "+money(total):"Chưa đặt hạn mức"}</small>${total?"<strong>"+pct+"%</strong>":""}</div></div>
  <div><h3>${overall?"Ngân sách tháng":"Tổng hạn mức"}</h3><strong>${money(total)}</strong>${total?"<p>"+(total>=out?"Còn lại ":"Vượt mức ")+money(Math.abs(total-out))+"</p>":""}${carryNote}</div></section>
  ${carryTotal?`<section class="panel carryPanel"><b>Ngân sách dư chuyển từ tháng trước</b><strong class="positive">+${money(carryTotal)}</strong><small>Đã tự động cộng vào ngân sách tháng ${month.slice(5,7)}/${month.slice(0,4)}. Đây là hạn mức chi tiêu chuyển tiếp, không phải khoản tiền được cộng vào ví.</small></section>`:""}
- <div class="bar"><h3>Hạn mức chi tiêu</h3><div class="budgetActions"><button type="button" class="secondary" id="openBalance">${I("CalendarDays",17)} Theo dõi số dư</button>${btn("Thêm","Plus","newBudget")}</div></div>
+ <div class="bar"><h3>Hạn mức chi tiêu</h3><div class="budgetActions">${btn("Thêm","Plus","newBudget")}</div></div>
  <section class="panel">${bs.map((b,i)=>{
   const {name,used,limit,pct}=budgetStats(b,mt),extra=carry[b.category_id||"__overall"]||0,available=limit+extra,actualPct=available?Math.round(used/available*100):0;
   return `<div class="budgetRow">${categoryIcon(name)}<div><b>${esc(name)}</b><small>${money(used)} / ${money(available)}</small>${extra?'<small class="carryInline">Gồm '+money(extra)+' chuyển từ tháng trước</small>':""}<div class="track"><i class="${actualPct>=100?"over":actualPct>=80?"near":""}" style="width:${Math.min(100,actualPct)}%"></i></div></div><strong class="${actualPct>=100?"negative":""}">${actualPct}%</strong><button class="round" data-edit="${i}" aria-label="Sửa ngân sách ${esc(name)}">${I("Pencil",17)}</button></div>`
