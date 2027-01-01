@@ -1,0 +1,87 @@
+name: Restore Gia Dinh Cherry from live deployment
+on:
+  push:
+    paths:
+      - ".github/workflows/restore-live-source.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover current production HTML
+        run: |
+          mkdir -p public
+          curl --fail --location --retry 3 https://gia-dinh-finance.vercel.app/ -o index.html
+          test -s index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("index.html")
+          s=p.read_text()
+          marker="</body>"
+          registration='<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));}</script>'
+          if registration not in s:
+              s=s.replace(marker, registration+marker)
+          p.write_text(s)
+          PY
+      - name: Add installable PWA assets
+        run: |
+          cat > manifest.webmanifest <<'EOF'
+          {
+            "id": "/",
+            "name": "Gia Đình Cherry",
+            "short_name": "Cherry",
+            "description": "Quản lý thu chi chung và cá nhân của gia đình",
+            "start_url": "/",
+            "scope": "/",
+            "display": "standalone",
+            "orientation": "portrait",
+            "background_color": "#faf8f3",
+            "theme_color": "#315d49",
+            "lang": "vi",
+            "icons": [
+              { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+            ]
+          }
+          EOF
+          cat > icon.svg <<'EOF'
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <rect width="512" height="512" rx="112" fill="#315d49"/>
+            <circle cx="256" cy="256" r="166" fill="#faf8f3"/>
+            <path d="M256 354c-70-43-111-91-111-145 0-40 28-68 66-68 23 0 40 12 45 31 7-19 25-31 48-31 38 0 66 28 66 68 0 54-42 102-114 145Z" fill="#e9a7ad"/>
+            <path d="M255 141c4-39 28-62 67-69-4 35-24 59-67 69Z" fill="#8bb58d"/>
+            <path d="M256 147v191" stroke="#315d49" stroke-width="12" stroke-linecap="round"/>
+          </svg>
+          EOF
+          cat > sw.js <<'EOF'
+          const CACHE = "gia-dinh-cherry-shell-v1";
+          const SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
+          self.addEventListener("install", event => {
+            event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
+            self.skipWaiting();
+          });
+          self.addEventListener("activate", event => {
+            event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))));
+            self.clients.claim();
+          });
+          self.addEventListener("fetch", event => {
+            const request = event.request;
+            if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+            event.respondWith(fetch(request).then(response => {
+              if (response.ok && (request.mode === "navigate" || SHELL.includes(new URL(request.url).pathname))) {
+                const copy = response.clone();
+                caches.open(CACHE).then(cache => cache.put(request, copy));
+              }
+              return response;
+            }).catch(() => caches.match(request).then(cached => cached || caches.match("/"))));
+          });
+          EOF
+      - name: Commit recovered app source and PWA
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html manifest.webmanifest icon.svg sw.js
+          git commit -m "Restore Gia Dinh Cherry app and enable installable PWA" || exit 0
+          git push
