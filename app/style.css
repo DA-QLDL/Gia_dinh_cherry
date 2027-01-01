@@ -510,3 +510,7 @@ dialog button[hidden]{display:none}
  .fundYearPicker span{flex:0 0 auto;white-space:nowrap}
  .fundYearPicker select{width:70px;min-width:70px;max-width:70px;flex:0 0 70px;padding:0 3px;font-size:14px}
 }
+
+/* Remove native bordered field appearance from the fund year selector */
+.fundYearPicker select{appearance:none;-webkit-appearance:none;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;border-radius:0;padding:0 2px}
+.fundYearPicker select:focus{outline:0!important;box-shadow:none!important}
