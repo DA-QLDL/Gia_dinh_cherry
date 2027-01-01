@@ -47,7 +47,7 @@ function breakdown(items,small=false){
  return `<div class="breakdown"><div class="ring" style="background:conic-gradient(${stops})"><div><small>Tổng chi</small><b>${money(total)}</b></div></div>
  <div class="legend">${rows.map(([key,v],i)=>`<div><i style="background:${colors[i%colors.length]}"></i><span>${esc(key)}</span>${small?"":"<b>"+money(v)+"</b>"}<strong>${Math.round(v/total*100)}%</strong></div>`).join("")}</div></div>`;
 }
-let db,session=null,family=null,members=[],wallets=[],cats=[],tx=[],budgets=[],tab="overview",scope="family",month=today().slice(0,7),busy=false,hidden=false,period="month",authScreen="intro";
+let db,session=null,family=null,members=[],wallets=[],cats=[],tx=[],budgets=[],notifications=[],tab="overview",scope="family",month=today().slice(0,7),busy=false,hidden=false,period="month",authScreen="intro";
 let realtimeChannel=null,realtimeFamilyId=null,realtimeTimer=null,realtimeQueued=false,realtimePoll=null;
 
 const catName=id=>cats.find(c=>c.id===id)?.name||"Khác";
@@ -125,7 +125,7 @@ function ensureRealtime(familyId){
  if(realtimeChannel&&realtimeFamilyId===familyId)return;
  stopRealtime();realtimeFamilyId=familyId;
  const channel=db.channel("family-sync:"+familyId);
- const tables=["transactions","budgets","wallets","categories","cherry_avatars","debts","family_members","family_invites"];
+ const tables=["transactions","budgets","wallets","categories","cherry_avatars","debts","family_members","family_invites","cherry_notifications"];
  for(const table of tables){
   for(const event of ["INSERT","UPDATE"]){
    channel.on("postgres_changes",{event,schema:"public",table,filter:"family_id=eq."+familyId},()=>scheduleLiveRefresh(250));
@@ -154,10 +154,11 @@ async function load(){
    check(db.from("categories").select("*").or("is_default.eq.true,family_id.eq."+f.id)),
    historyFor(f.id),
    check(db.from("budgets").select("*").eq("family_id",f.id)),
-   check(db.from("cherry_avatars").select("kind,subject_id,photo").eq("family_id",f.id)).catch(()=>null)
+   check(db.from("cherry_avatars").select("kind,subject_id,photo").eq("family_id",f.id)).catch(()=>null),
+   check(db.from("cherry_notifications").select("*").eq("family_id",f.id).eq("user_id",user).order("created_at",{ascending:false}).limit(100))
   ]);
   if(session?.user.id!==user)return;
-  family=f;[members,wallets,cats,tx,budgets,avatars]=results;
+  family=f;[members,wallets,cats,tx,budgets,avatars,notifications]=results;
   ensureRealtime(f.id);
   appView();processPushLink();
  }catch(e){
@@ -363,7 +364,8 @@ function appView(){
  const picker=`<label class="picker">${I("CalendarDays",17)}<span>${isReport&&period==="year"?"Năm "+month.slice(0,4):isReport&&period==="quarter"?"Quý "+Math.ceil(Number(month.slice(5))/3)+"/"+month.slice(0,4):periodText(month)}</span>${I("ChevronDown",16)}<input type="month" id="month" value="${month}" aria-label="Chọn tháng"></label>`;
  const bookSwitch=`<div class="segments books"><button data-scope="family" class="${scope==="family"?"on":""}">Sổ chung</button><button data-scope="personal" class="${scope==="personal"?"on":""}">Sổ riêng</button></div>`;
  const now=month===today().slice(0,7)?"tháng này":month.slice(5)+"/"+month.slice(0,4);
- const greeting=`<div class="greeting">${avatar("family","avatar")}<div><small>${hello}</small><h1>${esc(family.name)}</h1></div><button class="round" id="bell" aria-label="Thông báo ngân sách">${I("Bell",20)}</button></div>`;
+ const unreadCount=notifications.filter(n=>!n.read_at).length;
+ const greeting=`<div class="greeting">${avatar("family","avatar")}<div><small>${hello}</small><h1>${esc(family.name)}</h1></div><button class="round bellButton" id="bell" aria-label="Thông báo">${I("Bell",20)}${unreadCount?`<span class="bellCount">${unreadCount>99?"99+":unreadCount}</span>`:""}</button></div>`;
  root.innerHTML=`<div class="shell"><aside>${brand()}<div class="sideNav">${nav.slice(0,6).map(navButton).join("")}</div>
  <div class="account"><div>${avatar("person","accountPhoto")}<b>${esc(displayName())}</b></div>${btn("Đăng xuất","LogOut","logout","signout")}</div></aside>
  <main class="main ${home?"home":""}"><header>${home?greeting:`<div class="pageHeading"><button class="back" id="back" aria-label="Quay lại">${I("ArrowLeft")}</button><h1>${title}</h1></div>`}
@@ -529,7 +531,7 @@ function deleteTransaction(record){
  });
 }
 function openModal(type,record=null){
- const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo ngân sách",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví"}[type];
+ const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví"}[type];
  root.insertAdjacentHTML("beforeend",`<dialog aria-labelledby="modalTitle" id="modal"><div class="bar"><h2 id="modalTitle">${title}</h2><button class="round" id="close" aria-label="Đóng">${I("X")}</button></div><div id="modalBody"></div>${notice}</dialog>`);
  const modal=$("modal"),body=$("modalBody");
  $("close").onclick=()=>modal.close();
