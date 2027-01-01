@@ -2,6 +2,8 @@ name: Restore Gia Dinh Cherry from live deployment
 on:
   push:
     branches: [main]
+    paths:
+      - ".github/workflows/restore-live-source.yml"
   workflow_dispatch:
 permissions:
   contents: write
