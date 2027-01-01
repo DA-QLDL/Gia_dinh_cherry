@@ -489,6 +489,35 @@ function budgetCarryovers(){
  return result;
 }
 
+function budgetBalancePage(year){
+ const rows=budgets.filter(b=>b.scope===scope&&(scope==='family'||b.user_id===session.user.id));
+ const txs=visibleTx().filter(t=>t.kind==='expense');
+ const keyFor=b=>b.category_id||'__overall';
+ const keys=[...new Set(rows.map(keyFor))];
+ const start=rows.map(b=>String(b.month||'').slice(0,7)).filter(Boolean).sort()[0];
+ const shift=ym=>{const [y,m]=ym.split('-').map(Number);return new Date(Date.UTC(y,m,1)).toISOString().slice(0,7)};
+ const allMonths=[];if(start){let ym=start;while(ym<=year+'-12'){allMonths.push(ym);ym=shift(ym)}}
+ const states=Object.fromEntries(keys.map(k=>[k,0])),history=[];
+ for(const ym of allMonths){
+  let fresh=0,spent=0,opening=Object.values(states).reduce((a,b)=>a+b,0);
+  for(const key of keys){
+   const group=rows.filter(b=>keyFor(b)===key),budget=group.find(b=>String(b.month||'').slice(0,7)===ym);
+   const limit=Number(budget?.limit_amount||0),used=sum(txs.filter(t=>t.occurred_on?.startsWith(ym)&&(key==='__overall'||t.category_id===key)),'expense');
+   fresh+=limit;spent+=used;states[key]=Math.max(0,states[key]+limit-used);
+  }
+  const closing=Object.values(states).reduce((a,b)=>a+b,0);
+  if(ym.startsWith(String(year)))history.push({ym,budget:fresh,spent,net:closing-opening,closing});
+ }
+ const totalBudget=history.reduce((s,x)=>s+x.budget,0),totalSpent=history.reduce((s,x)=>s+x.spent,0),finalBalance=history.at(-1)?.closing||0;
+ const optionsYears=[...new Set([...rows.map(b=>String(b.month||'').slice(0,4)),String(new Date().getFullYear())])].filter(Boolean).sort().reverse();
+ $('page').innerHTML='<div class="bar"><div><h3>Theo dõi số dư ngân sách</h3><small>Tổng kết phần ngân sách còn lại theo từng tháng</small></div><label class="picker balanceYearPicker">Năm <select id="balanceYear">'+optionsYears.map(y=>'<option value="'+y+'" '+(String(year)===y?'selected':'')+'>'+y+'</option>').join('')+'</select></label></div>'+
+ '<section class="panel balanceSummary"><div><small>Ngân sách mới trong năm</small><strong>'+money(totalBudget)+'</strong></div><div><small>Tổng chi trong năm</small><strong>'+money(totalSpent)+'</strong></div><div><small>Số dư lũy kế cuối năm</small><strong class="positive">'+money(finalBalance)+'</strong></div><small class="balanceExplain">Số dư lũy kế đã tính phần chuyển từ tháng trước. Không cộng lặp số dư chuyển tiếp vào tổng năm.</small></section>'+
+ '<section class="panel balanceTablePanel"><div class="bar"><h3>Chi tiết từng tháng</h3><small>'+(scope==='family'?'Sổ chung':'Sổ riêng')+'</small></div><div class="balanceTableWrap"><table class="balanceTable"><thead><tr><th>Tháng</th><th>Ngân sách mới</th><th>Đã chi</th><th>Dư tăng/giảm</th><th>Số dư lũy kế</th></tr></thead><tbody>'+
+ (history.map(x=>'<tr><td>Tháng '+x.ym.slice(5,7)+'</td><td>'+money(x.budget)+'</td><td>'+money(x.spent)+'</td><td class="'+(x.net>=0?'positive':'negative')+'">'+(x.net>0?'+':'')+money(x.net)+'</td><td class="positive">'+money(x.closing)+'</td></tr>').join('')||'<tr><td colspan="5">'+empty('Chưa có dữ liệu ngân sách trong năm này.')+'</td></tr>')+'</tbody></table></div><small class="balanceExplain">“Dư tăng/giảm” là thay đổi ròng trong tháng sau khi tính chi tiêu và phần dư chuyển tiếp. “Số dư lũy kế” là số còn lại thực tế để chuyển sang tháng kế tiếp.</small></section>'+
+ '<button type="button" class="secondary" id="backBudget">'+I('ArrowLeft',18)+' Quay lại ngân sách</button>';
+ $('balanceYear').onchange=()=>budgetBalancePage(Number($('balanceYear').value));
+ $('backBudget').onclick=()=>{const items=visibleTx().filter(t=>t.occurred_on?.startsWith(month));budgetPage(items,sum(items,'expense'))};
+}
 function budgetPage(mt,out){
  const bs=currentBudgets(),overall=bs.find(b=>!b.category_id),carry=budgetCarryovers();
  const priorOverall=carry.__overall||0;
@@ -502,12 +531,13 @@ function budgetPage(mt,out){
  $("page").innerHTML=`<section class="panel budgetTop"><div class="ring" style="background:conic-gradient(${pct>100?"#e33f60":"#4b9b30"} ${progress}%,#dff1d4 0)"><div><small>Đã chi</small><b class="negative">${money(out)}</b><small>${total?"/ "+money(total):"Chưa đặt hạn mức"}</small>${total?"<strong>"+pct+"%</strong>":""}</div></div>
  <div><h3>${overall?"Ngân sách tháng":"Tổng hạn mức"}</h3><strong>${money(total)}</strong>${total?"<p>"+(total>=out?"Còn lại ":"Vượt mức ")+money(Math.abs(total-out))+"</p>":""}${carryNote}</div></section>
  ${carryTotal?`<section class="panel carryPanel"><b>Ngân sách dư chuyển từ tháng trước</b><strong class="positive">+${money(carryTotal)}</strong><small>Đã tự động cộng vào ngân sách tháng ${month.slice(5,7)}/${month.slice(0,4)}. Đây là hạn mức chi tiêu chuyển tiếp, không phải khoản tiền được cộng vào ví.</small></section>`:""}
- <div class="bar"><h3>Hạn mức chi tiêu</h3>${btn("Thêm","Plus","newBudget")}</div>
+ <div class="bar"><h3>Hạn mức chi tiêu</h3><div class="budgetActions"><button type="button" class="secondary" id="openBalance">${I("CalendarDays",17)} Theo dõi số dư</button>${btn("Thêm","Plus","newBudget")}</div></div>
  <section class="panel">${bs.map((b,i)=>{
   const {name,used,limit,pct}=budgetStats(b,mt),extra=carry[b.category_id||"__overall"]||0,available=limit+extra,actualPct=available?Math.round(used/available*100):0;
   return `<div class="budgetRow">${categoryIcon(name)}<div><b>${esc(name)}</b><small>${money(used)} / ${money(available)}</small>${extra?'<small class="carryInline">Gồm '+money(extra)+' chuyển từ tháng trước</small>':""}<div class="track"><i class="${actualPct>=100?"over":actualPct>=80?"near":""}" style="width:${Math.min(100,actualPct)}%"></i></div></div><strong class="${actualPct>=100?"negative":""}">${actualPct}%</strong><button class="round" data-edit="${i}" aria-label="Sửa ngân sách ${esc(name)}">${I("Pencil",17)}</button></div>`
  }).join("")||empty(carryTotal?"Chưa đặt hạn mức mới; số dư chuyển tiếp vẫn được giữ.":"Chưa có ngân sách cho tháng này.")}</section>`;
  $("newBudget").onclick=()=>openModal("budget");
+ $("openBalance").onclick=()=>budgetBalancePage(Number(month.slice(0,4)));
  root.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openModal("budget",bs[Number(b.dataset.edit)]));
 }
 function report(vt){
