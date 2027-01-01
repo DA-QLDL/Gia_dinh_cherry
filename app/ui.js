@@ -66,7 +66,12 @@ const roleLabel=r=>({owner:"Chủ gia đình",admin:"Quản trị viên",member:
 const displayName=()=>session.user.user_metadata?.display_name||session.user.email?.split("@")[0]||"Bạn";
 const titleFor=t=>nav.find(n=>n[0]===t)?.[1];
 const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",members:"Thành viên gia đình",debts:"Công nợ",installments:"Trả góp",bills:"Hóa đơn định kỳ",savings:"Quỹ tiết kiệm",assets:"Tài sản gia đình",calendar:"Lịch gia đình",activity:"Nhật ký hoạt động"};
-const go=t=>{tab=t;appView();window.scrollTo(0,0)};
+const go=t=>{
+ if(t===tab){appView();window.scrollTo(0,0);return}
+ tab=t;
+ if(session&&window.history?.pushState)window.history.pushState({cherryApp:true,tab:t},"","#"+encodeURIComponent(t));
+ appView();window.scrollTo(0,0);
+};
 const creatorName=id=>members.find(m=>m.user_id===id)?.display_name||"Không xác định";
 const performerName=t=>members.find(m=>m.user_id===(t.performed_by_user_id||t.created_by))?.display_name||"Không xác định";
 const txRow=t=>`<div class="tx ${t.kind==="income"?"tx-income":"tx-expense"}">${categoryIcon(t.transfer_group_id?"Chuyển tiền":catName(t.category_id),t.kind==="income")}<div class="txmeta"><b>${esc(t.note||catName(t.category_id))}</b><small>${esc(t.transfer_group_id?"Chuyển tiền nội bộ":catName(t.category_id))} · ${esc(t.occurred_on?.split("-").reverse().join("/"))}</small><small class="txCreator"><b class="${t.kind==="income"?"income":"expense"}">${t.kind==="income"?"Người thu:":"Người chi:"}</b> ${esc(performerName(t))}</small><small class="txCreator">Người ghi nhận: ${esc(creatorName(t.created_by))}</small></div>${!t.transfer_group_id&&(owner()||t.created_by===session.user.id)?`<button type="button" class="txAmountLink ${t.kind==="income"?"positive":"negative"}" data-transaction-menu="${esc(t.id)}" aria-label="Quản lý giao dịch ${esc(t.note||catName(t.category_id))}">${t.kind==="income"?"+":"−"}${money(t.amount)}</button>`:`<strong class="${t.kind==="income"?"positive":"negative"}">${t.kind==="income"?"+":"−"}${money(t.amount)}</strong>`}</div>`;
@@ -79,6 +84,15 @@ async function run(id,action){
 async function check(request){const {data,error}=await request;if(error)throw error;return data}
 export async function start(client){
  db=client;
+ if(!window.__cherryHistoryBound){
+  window.__cherryHistoryBound=true;
+  if(window.history?.replaceState)window.history.replaceState({cherryApp:true,tab:"overview"},"",window.location.pathname+window.location.search);
+  window.addEventListener("popstate",e=>{
+   if(!session)return;
+   const next=e.state?.cherryApp&&e.state.tab?e.state.tab:"overview";
+   tab=next;appView();window.scrollTo(0,0);
+  });
+ }
  document.addEventListener("close",e=>{if(e.target?.id==="modal"&&realtimeQueued)scheduleLiveRefresh(100)},true);
  if(realtimePoll)clearInterval(realtimePoll);
  realtimePoll=setInterval(()=>{if(!document.hidden&&navigator.onLine)scheduleLiveRefresh(0)},15000);
