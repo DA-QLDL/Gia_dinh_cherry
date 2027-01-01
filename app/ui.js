@@ -89,8 +89,13 @@ export async function start(client){
   if(window.history?.replaceState)window.history.replaceState({cherryApp:true,tab:"overview"},"",window.location.pathname+window.location.search);
   window.addEventListener("popstate",e=>{
    if(!session)return;
-   const next=e.state?.cherryApp&&e.state.tab?e.state.tab:"overview";
+   const isAppState=!!(e.state?.cherryApp&&e.state.tab);
+   const next=isAppState?e.state.tab:"overview";
    tab=next;appView();window.scrollTo(0,0);
+   // Keep one protected history entry at the home screen so repeated Back gestures never close the app.
+   if(next==="overview"&&!isAppState){
+    window.history.pushState({cherryApp:true,tab:"overview",homeGuard:true},"",window.location.pathname+window.location.search+"#home");
+   }
   });
  }
  document.addEventListener("close",e=>{if(e.target?.id==="modal"&&realtimeQueued)scheduleLiveRefresh(100)},true);
