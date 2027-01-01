@@ -872,6 +872,7 @@ function openModal(type,record=null){
   if(kind==="debt")body.innerHTML=field("Tên người liên quan",'<input id="editName" required maxlength="100" value="'+esc(r.person_name)+'">')+amount("Số tiền ban đầu (đ)",r.amount)+field("Ngày hẹn thanh toán",'<input type="date" id="editDate" value="'+esc(r.due_date||"")+'">')+field("Ghi chú",'<input id="editNote" maxlength="300" value="'+esc(r.note||"")+'">');
   else if(kind==="bill")body.innerHTML=field("Tên hóa đơn",'<input id="editName" required maxlength="120" value="'+esc(r.title)+'">')+field("Nhà cung cấp",'<input id="editPayee" maxlength="120" value="'+esc(r.payee||"")+'">')+amount("Số tiền (đ)",r.amount)+field("Chu kỳ",'<select id="editFrequency"><option value="monthly">Hằng tháng</option><option value="quarterly">Hằng quý</option><option value="yearly">Hằng năm</option></select>')+field("Ngày đến hạn",'<input type="date" id="editDate" required value="'+esc(r.next_due_date)+'">')+field("Ghi chú",'<input id="editNote" maxlength="250" value="'+esc(r.note||"")+'">');
   else if(kind==="goal")body.innerHTML=field("Tên mục tiêu",'<input id="editName" required maxlength="120" value="'+esc(r.title)+'">')+amount("Số tiền mục tiêu (đ)",r.target_amount)+field("Ngày dự kiến",'<input type="date" id="editDate" value="'+esc(r.target_date||"")+'">')+field("Ghi chú",'<input id="editNote" maxlength="250" value="'+esc(r.note||"")+'">');
+  if(kind==="bill")$("editFrequency").value=r.frequency||"monthly";
   save("Lưu thay đổi",async()=>{
    const name=$("editName").value.trim(),a=Number($("amount").value);if(!name||a<=0)throw Error("Vui lòng kiểm tra tên và số tiền.");
    let table,data;
@@ -1071,7 +1072,7 @@ function openModal(type,record=null){
     field("Nhóm tài sản",'<select id="assetCategory"><option value="real_estate">Nhà đất</option><option value="vehicle">Phương tiện</option><option value="electronics">Điện tử</option><option value="furniture">Nội thất</option><option value="gold">Vàng / trang sức</option><option value="business">Góp vốn / kinh doanh</option><option value="other">Khác</option></select>')+
     field("Giá trị ban đầu (đ)",v("assetPurchase",edit?record.purchase_value:0))+field("Giá trị hiện tại (đ)",v("assetCurrent",edit?record.current_value:0))+
     field("Ngày mua / hình thành",'<input id="assetDate" type="date" value="'+(edit&&record.acquired_on||"")+'">')+field("Ghi chú",'<input id="assetNote" maxlength="250">');
-   if(edit)$("unused");
+   if(edit){$("assetCategory").value=record.category||"other";$("assetNote").value=record.note||"";}
    save(edit?"Cập nhật tài sản":"Lưu tài sản",async()=>{
     const name=$("assetName").value.trim(),p=Number($("assetPurchase").value),cv=Number($("assetCurrent").value);
     if(!name||p<0||cv<0)throw Error("Vui lòng nhập tên và giá trị tài sản hợp lệ.");
