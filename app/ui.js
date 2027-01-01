@@ -656,7 +656,7 @@ function notificationCenter(body,modal){
  render();
 }
 function openModal(type,record=null){
- const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví"}[type];
+ const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",transfer:"Chuyển tiền giữa các ví",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví"}[type];
  root.insertAdjacentHTML("beforeend",`<dialog aria-labelledby="modalTitle" id="modal"><div class="bar"><h2 id="modalTitle">${title}</h2><button class="round" id="close" aria-label="Đóng">${I("X")}</button></div><div id="modalBody"></div>${notice}</dialog>`);
  const modal=$("modal"),body=$("modalBody");
  $("close").onclick=()=>modal.close();
@@ -751,7 +751,7 @@ function openModal(type,record=null){
   if(record){$("category").value=record.category_id||"";$("category").disabled=true}
  }else if(type==="details"){
   const items=visibleTx().filter(t=>t.wallet_id===record.id);
-  body.innerHTML=`<h3>${esc(record.name)}</h3>${sums(sum(items,"income"),sum(items,"expense"))}<h3>Giao dịch gần đây</h3>${items.slice(0,10).map(txRow).join("")||empty("Chưa có giao dịch.")}`;
+  body.innerHTML=`<h3>${esc(record.name)}</h3>${sums(sum(items,"income",true),sum(items,"expense",true))}<h3>Giao dịch gần đây</h3>${items.slice(0,10).map(txRow).join("")||empty("Chưa có giao dịch.")}`;
  }else if(type==="alerts"){
   notificationCenter(body,modal);
   syncBudgetNotifications(list).then(()=>{if(modal.open)notificationCenter(body,modal)}).catch(e=>console.warn("Không đồng bộ được thông báo ngân sách:",e));
