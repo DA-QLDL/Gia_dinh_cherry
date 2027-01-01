@@ -172,6 +172,7 @@ async function load(){
   family=f;[members,wallets,cats,tx,budgets,debts,debtPayments,installments,installmentPayments,bills,billPayments,avatars,notifications]=results;
   ensureRealtime(f.id);
   appView();processPushLink();
+  syncBillNotifications().catch(e=>console.warn("Không đồng bộ được nhắc hóa đơn:",e));
  }catch(e){
   if(session?.user.id!==user)return;
   const offline=typeof navigator!=="undefined"&&navigator.onLine===false||e instanceof TypeError&&/fetch|network|load failed/i.test(e.message||"");
@@ -697,7 +698,7 @@ function notificationCenter(body,modal){
   const rows=notifications.filter(n=>filter==="all"||(filter==="unread"&&!n.read_at)||(filter==="read"&&n.read_at));
   const unread=notifications.filter(n=>!n.read_at).length;
   body.innerHTML='<div class="notificationTools"><div class="segments"><button type="button" data-nfilter="all" class="'+(filter==="all"?"on":"")+'">Tất cả</button><button type="button" data-nfilter="unread" class="'+(filter==="unread"?"on":"")+'">Chưa đọc ('+unread+')</button><button type="button" data-nfilter="read" class="'+(filter==="read"?"on":"")+'">Đã đọc</button></div><button type="button" class="link" id="readAll" '+(unread?"":"disabled")+'>Đọc tất cả</button></div>'+
-   (rows.map(n=>'<button type="button" class="notificationItem '+(n.read_at?"isRead":"isUnread")+'" data-notification-id="'+esc(n.id)+'"><span class="notificationIcon">'+I(n.type==="reminder"?"BellRing":n.type==="budget"?"ChartNoAxesCombined":n.type==="transaction"?"ArrowLeftRight":"Info",20)+'</span><span class="notificationCopy"><b>'+esc(n.title)+'</b><span>'+esc(n.body)+'</span><small>'+new Date(n.created_at).toLocaleString("vi-VN",{dateStyle:"short",timeStyle:"short"})+'</small></span>'+(n.read_at?"":'<i class="unreadDot"></i>')+'</button>').join("")||empty(filter==="unread"?"Bạn đã đọc hết thông báo.":"Chưa có thông báo nào."))+
+   (rows.map(n=>'<button type="button" class="notificationItem '+(n.read_at?"isRead":"isUnread")+'" data-notification-id="'+esc(n.id)+'"><span class="notificationIcon">'+I(n.type==="reminder"?"BellRing":n.type==="budget"?"ChartNoAxesCombined":n.type==="transaction"?"ArrowLeftRight":n.type==="bill"?"CalendarDays":"Info",20)+'</span><span class="notificationCopy"><b>'+esc(n.title)+'</b><span>'+esc(n.body)+'</span><small>'+new Date(n.created_at).toLocaleString("vi-VN",{dateStyle:"short",timeStyle:"short"})+'</small></span>'+(n.read_at?"":'<i class="unreadDot"></i>')+'</button>').join("")||empty(filter==="unread"?"Bạn đã đọc hết thông báo.":"Chưa có thông báo nào."))+
    "";
   body.querySelectorAll("[data-nfilter]").forEach(b=>b.onclick=()=>{filter=b.dataset.nfilter;render()});
   $("readAll").onclick=async()=>{
