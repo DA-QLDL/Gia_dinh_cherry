@@ -19,13 +19,28 @@ if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.se
 </script>
 <script type="module">
 import {start} from "./app/ui.js";
+const app=document.getElementById("app");
+const wait=(ms)=>new Promise((_,reject)=>setTimeout(()=>reject(new Error("Hết thời gian tải thư viện kết nối.")),ms));
+const loadClient=async()=>{
+ const sources=[
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
+  "https://esm.sh/@supabase/supabase-js@2"
+ ];
+ let last;
+ for(const url of sources){
+  try{return await Promise.race([import(url),wait(12000)])}
+  catch(error){last=error;console.warn("Supabase SDK load failed:",url,error)}
+ }
+ throw last||new Error("Không tải được thư viện kết nối.");
+};
 try {
-const {createClient}=await import("https://esm.sh/@supabase/supabase-js@2");
-const db=createClient("https://etquaqwhcghueiyebqdu.supabase.co","sb_publishable_iBs3do-IW6vRzrmcBwHelA_SyuY0X1J");
-await start(db);
-} catch {
-document.getElementById("app").innerHTML='<div class="empty">Không thể kết nối. Vui lòng kiểm tra mạng và <button class="link" id="retry">thử lại</button>.</div>';
-document.getElementById("retry").onclick=()=>location.reload();
+ const {createClient}=await loadClient();
+ const db=createClient("https://etquaqwhcghueiyebqdu.supabase.co","sb_publishable_iBs3do-IW6vRzrmcBwHelA_SyuY0X1J");
+ await start(db);
+} catch(error) {
+ console.error("Gia Đình Cherry startup:",error);
+ app.innerHTML='<main class="setup"><section class="box"><h2>Chưa mở được Gia Đình Cherry</h2><p>Không tải được thư viện kết nối. Hãy kiểm tra mạng, sau đó thử mở lại ứng dụng.</p><button class="primary" id="retry">Thử mở lại</button></section></main>';
+ document.getElementById("retry").onclick=()=>location.reload();
 }
 </script>
 </body>
