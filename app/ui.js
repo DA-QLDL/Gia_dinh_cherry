@@ -493,15 +493,16 @@ function budgetBalancePage(year){
  const rows=budgets.filter(b=>b.scope===scope&&(scope==='family'||b.user_id===session.user.id));
  const txs=visibleTx().filter(t=>t.kind==='expense');
  const keyFor=b=>b.category_id||'__overall';
- const keys=[...new Set(rows.map(keyFor))];
- const start=rows.map(b=>String(b.month||'').slice(0,7)).filter(Boolean).sort()[0];
+ const hasOverall=rows.some(b=>!b.category_id),effectiveRows=hasOverall?rows.filter(b=>!b.category_id):rows;
+ const keys=[...new Set(effectiveRows.map(keyFor))];
+ const start=effectiveRows.map(b=>String(b.month||'').slice(0,7)).filter(Boolean).sort()[0];
  const shift=ym=>{const [y,m]=ym.split('-').map(Number);return new Date(Date.UTC(y,m,1)).toISOString().slice(0,7)};
  const allMonths=[];if(start){let ym=start;while(ym<=year+'-12'){allMonths.push(ym);ym=shift(ym)}}
  const states=Object.fromEntries(keys.map(k=>[k,0])),history=[];
  for(const ym of allMonths){
   let fresh=0,spent=0,opening=Object.values(states).reduce((a,b)=>a+b,0);
   for(const key of keys){
-   const group=rows.filter(b=>keyFor(b)===key),budget=group.find(b=>String(b.month||'').slice(0,7)===ym);
+   const group=effectiveRows.filter(b=>keyFor(b)===key),budget=group.find(b=>String(b.month||'').slice(0,7)===ym);
    const limit=Number(budget?.limit_amount||0),used=sum(txs.filter(t=>t.occurred_on?.startsWith(ym)&&(key==='__overall'||t.category_id===key)),'expense');
    fresh+=limit;spent+=used;states[key]=Math.max(0,states[key]+limit-used);
   }
@@ -509,7 +510,7 @@ function budgetBalancePage(year){
   if(ym.startsWith(String(year)))history.push({ym,budget:fresh,spent,net:closing-opening,closing});
  }
  const totalBudget=history.reduce((s,x)=>s+x.budget,0),totalSpent=history.reduce((s,x)=>s+x.spent,0),finalBalance=history.at(-1)?.closing||0;
- const optionsYears=[...new Set([...rows.map(b=>String(b.month||'').slice(0,4)),String(new Date().getFullYear())])].filter(Boolean).sort().reverse();
+ const optionsYears=[...new Set([...effectiveRows.map(b=>String(b.month||'').slice(0,4)),String(new Date().getFullYear())])].filter(Boolean).sort().reverse();
  $('page').innerHTML='<div class="bar"><div><h3>Theo dõi số dư ngân sách</h3><small>Tổng kết phần ngân sách còn lại theo từng tháng</small></div><label class="picker balanceYearPicker">Năm <select id="balanceYear">'+optionsYears.map(y=>'<option value="'+y+'" '+(String(year)===y?'selected':'')+'>'+y+'</option>').join('')+'</select></label></div>'+
  '<section class="panel balanceSummary"><div><small>Ngân sách mới trong năm</small><strong>'+money(totalBudget)+'</strong></div><div><small>Tổng chi trong năm</small><strong>'+money(totalSpent)+'</strong></div><div><small>Số dư lũy kế cuối năm</small><strong class="positive">'+money(finalBalance)+'</strong></div><small class="balanceExplain">Số dư lũy kế đã tính phần chuyển từ tháng trước. Không cộng lặp số dư chuyển tiếp vào tổng năm.</small></section>'+
  '<section class="panel balanceTablePanel"><div class="bar"><h3>Chi tiết từng tháng</h3><small>'+(scope==='family'?'Sổ chung':'Sổ riêng')+'</small></div><div class="balanceTableWrap"><table class="balanceTable"><thead><tr><th>Tháng</th><th>Ngân sách mới</th><th>Đã chi</th><th>Dư tăng/giảm</th><th>Số dư lũy kế</th></tr></thead><tbody>'+
