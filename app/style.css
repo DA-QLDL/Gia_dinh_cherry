@@ -374,3 +374,26 @@ dialog button[hidden]{display:none}
 .carryPanel small,.carryNote,.carryInline{font-size:12px;color:#64766a;line-height:1.5}
 .carryNote{margin:5px 0 0}
 .carryInline{display:block;color:#36804a}
+
+/* Compact annual budget balance tracker */
+.budgetActions{display:flex;align-items:center;gap:8px}
+.budgetActions .secondary{min-height:42px;padding:9px 12px;font-size:13px;white-space:nowrap}
+.balanceYearPicker{gap:6px}
+.balanceYearPicker select{border:0;background:transparent;font-weight:700;outline:none;min-height:36px}
+.balanceSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.balanceSummary>div{display:grid;gap:5px;min-width:0}
+.balanceSummary>div strong{font-size:clamp(16px,2vw,23px);overflow-wrap:anywhere}
+.balanceExplain{grid-column:1/-1;line-height:1.5;color:var(--muted)}
+.balanceTableWrap{width:100%;overflow-x:auto}
+.balanceTable{width:100%;border-collapse:collapse;min-width:650px;font-size:13px}
+.balanceTable th,.balanceTable td{padding:12px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.balanceTable th:first-child,.balanceTable td:first-child{text-align:left}
+.balanceTable th{color:var(--muted);font-size:12px;background:#f7faf6}
+.balanceTable td{font-weight:700}
+@media(max-width:620px){
+ .budgetActions{gap:6px}
+ .budgetActions .secondary{padding:8px;font-size:12px}
+ .balanceSummary{grid-template-columns:1fr 1fr}
+ .balanceSummary>div:last-of-type{grid-column:1/-1}
+ .balanceYearPicker{padding:0 10px}
+}
