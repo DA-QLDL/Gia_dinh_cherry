@@ -444,10 +444,10 @@ function appView(){
  else if(isReport)report(vt);
  else if(tab==="family"){
   const groups=[
+   {title:"Tài chính gia đình",tone:"blue",items:nav.slice(8,13)},
    {title:"Thu – Chi",tone:"green",items:nav.slice(1,3)},
    {title:"Kế hoạch và báo cáo",tone:"orange",items:nav.slice(3,5)},
    {title:"Sổ chi tiêu",tone:"violet",items:[["family","Sổ chung","BookOpen","green","Chi tiêu gia đình"],["personal","Sổ riêng","BookLock","violet","Chi tiêu cá nhân"]]},
-   {title:"Tài chính gia đình",tone:"blue",items:nav.slice(8,13)},
    {title:"Gia đình và hệ thống",tone:"pink",items:[nav[6],nav[7],nav[13],nav[14]]}
   ];
   page.innerHTML=`<div class="functionSections">${groups.map(g=>`<section class="functionSection ${g.tone}"><div class="functionSectionHead"><span class="functionSectionMark"></span><h2>${g.title}</h2><small>${g.items.length} chức năng</small></div><div class="functionGrid">${g.items.map(n=>quick(n,true)).join("")}</div></section>`).join("")}</div>
