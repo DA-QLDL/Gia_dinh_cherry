@@ -622,3 +622,9 @@ dialog button[hidden]{display:none}
 .activityRow:last-child{border-bottom:0}
 .activityDot{width:9px;height:9px;border-radius:50%;background:var(--accent);margin:6px 2px 0 3px;flex:none}
 .activityRow small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+
+/* Push notification sound guidance */
+.pushSoundHelp{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--soft,#f4f8f3)}
+.pushSoundHelp b{display:block;margin-bottom:7px;color:var(--ink)}
+.pushSoundHelp p{margin:6px 0;font-size:13px;line-height:1.55;color:var(--muted)}
+.pushSoundHelp small{display:block;margin-top:9px;font-size:12px;line-height:1.5;color:var(--muted)}
