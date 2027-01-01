@@ -670,3 +670,5 @@ dialog button[hidden]{display:none}
 .appConfirmActions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
 .appConfirmActions button{min-width:88px;min-height:42px;border-radius:13px;padding:9px 16px;font-weight:700}
 .appConfirmActions .danger{background:var(--rose);color:white;border:0}
+
+.financeAmountLink{appearance:none;border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;margin:0!important;font:inherit;font-weight:800;white-space:nowrap;cursor:pointer}.financeAmountLink:focus-visible{outline:2px solid #287443;outline-offset:4px;border-radius:3px}
