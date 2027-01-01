@@ -1,1 +1,32 @@
-{"id":"/","name":"Gia Đình Cherry","short_name":"Cherry","description":"Quản lý thu chi chung và cá nhân của gia đình","start_url":"/","scope":"/","display":"standalone","orientation":"portrait","background_color":"#faf8f3","theme_color":"#315d49","lang":"vi","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+  "id": "/",
+  "name": "Gia Đình Cherry",
+  "short_name": "Cherry",
+  "description": "Quản lý thu chi chung và cá nhân của gia đình",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fffdf5",
+  "theme_color": "#287443",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
