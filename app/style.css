@@ -517,3 +517,7 @@ dialog button[hidden]{display:none}
 
 /* Emphasize the yearly income amount in the fund summary */
 .fundSummary>div strong.positive{font-weight:800}
+
+/* Emphasize the opening balance and yearly income labels */
+.fundSummary>div:nth-child(1)>small,
+.fundSummary>div:nth-child(2)>small{font-weight:700;color:var(--text)}
