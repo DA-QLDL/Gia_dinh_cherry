@@ -565,3 +565,7 @@ dialog button[hidden]{display:none}
 .debtPaymentRow:last-child{border-bottom:0}
 .debtPaymentRow span{min-width:0;overflow-wrap:anywhere;color:var(--muted)}
 .debtPaymentRow b{flex:none}
+
+
+/* Phase 3: installment plans */
+.debtStatus.overdue{color:#b42318;background:#fee4e2}
