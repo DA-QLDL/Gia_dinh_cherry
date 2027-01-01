@@ -650,3 +650,8 @@ dialog button[hidden]{display:none}
 .functionSection{border-left:1px solid var(--line)!important}
 .functionSectionMark{display:none!important}
 .functionSectionHead{gap:0!important}
+
+/* Keep the monthly net line on a single row on narrow phones */
+.homeNet{width:100%;flex-wrap:nowrap;gap:7px;justify-content:space-between;min-width:0}
+.homeNet b{flex:1 1 auto;min-width:0;font-size:clamp(13px,3.8vw,17px);line-height:1.25}
+.homeNet strong{flex:0 0 auto;white-space:nowrap;font-size:clamp(16px,4.5vw,21px);line-height:1.2}
