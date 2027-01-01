@@ -366,3 +366,11 @@ dialog button[hidden]{display:none}
  .notificationTools .segments{width:100%}
  .notificationTools .link{align-self:flex-end}
 }
+
+/* Monthly budget carry-forward */
+.carryPanel{display:flex;flex-direction:column;gap:7px;margin:12px 0;padding:15px 17px;background:#f0f8ef;border:1px solid #d7ead5}
+.carryPanel b{font-size:14px;color:#315f3b}
+.carryPanel>strong{font-size:21px}
+.carryPanel small,.carryNote,.carryInline{font-size:12px;color:#64766a;line-height:1.5}
+.carryNote{margin:5px 0 0}
+.carryInline{display:block;color:#36804a}
