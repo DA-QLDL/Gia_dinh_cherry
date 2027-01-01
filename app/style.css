@@ -558,3 +558,10 @@ dialog button[hidden]{display:none}
 .debtStatus{font-size:12px;color:var(--muted);padding:4px 9px;border-radius:20px;background:var(--tint)}
 .debtStatus.settled{color:var(--green)}
 @media(max-width:520px){.debtSummary{gap:8px}.debtSummary article{padding:13px 10px}.debtSummary small{font-size:11px}.debtHead>b{font-size:14px}}
+
+
+/* Phase 3: debt payment history */
+.debtPaymentRow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.debtPaymentRow:last-child{border-bottom:0}
+.debtPaymentRow span{min-width:0;overflow-wrap:anywhere;color:var(--muted)}
+.debtPaymentRow b{flex:none}
