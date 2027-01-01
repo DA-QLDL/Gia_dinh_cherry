@@ -86,7 +86,7 @@ export async function start(client){
  document.addEventListener?.("visibilitychange",()=>{if(!document.hidden)refreshReminder()});
  window.addEventListener?.("storage",()=>refreshReminder());
  db.auth.onAuthStateChange((event,s)=>{
-  if(event==="SIGNED_OUT"){stopRealtime();session=null;family=null;avatars=[];tx=[];wallets=[];budgets=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
+  if(event==="SIGNED_OUT"){stopRealtime();session=null;family=null;avatars=[];tx=[];wallets=[];budgets=[];debts=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
   else if(event==="PASSWORD_RECOVERY"){session=s;authScreen="recover";authView()}
   else if(s&&event==="SIGNED_IN"&&session?.user.id!==s.user.id){session=s;setTimeout(load,0)}
  });
@@ -769,7 +769,7 @@ function openModal(type,record=null){
    }
   });
   if(record){$("category").value=record.category_id||"";$("category").disabled=true}
- }  }else if(type==="debt"){
+  }else if(type==="debt"){
    body.innerHTML=field("Loại công nợ",'<select id="direction"><option value="lent">Cho người khác vay (phải thu)</option><option value="borrowed">Vay người khác (phải trả)</option></select>')+
     field("Tên người liên quan",'<input id="person" required maxlength="100" placeholder="Tên người / đơn vị">')+
     amount("Số tiền ban đầu (đ)")+
