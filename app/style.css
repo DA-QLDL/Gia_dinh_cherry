@@ -645,3 +645,8 @@ dialog button[hidden]{display:none}
 .functionSection .functionGrid .quick small{text-align:center;line-height:1.3}
 @media(min-width:681px){.functionSection{padding:17px}.functionSection .functionGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:380px){.functionSection{padding:10px}.functionSection .functionGrid{gap:7px}.functionSection .functionGrid .quick{padding:12px 3px;font-size:14px}}
+
+/* Cleaner section headers: remove the colored leading stripe */
+.functionSection{border-left:1px solid var(--line)!important}
+.functionSectionMark{display:none!important}
+.functionSectionHead{gap:0!important}
