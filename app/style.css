@@ -397,3 +397,16 @@ dialog button[hidden]{display:none}
  .balanceSummary>div:last-of-type{grid-column:1/-1}
  .balanceYearPicker{padding:0 10px}
 }
+
+/* Keep the budget action row compact on phones */
+.budgetActions{flex:none;gap:7px}
+.budgetActions #newBudget{width:auto;min-width:0;min-height:40px;padding:7px 12px;border-radius:12px;gap:5px;font-size:13px;white-space:nowrap;flex:none}
+.budgetActions #newBudget svg{width:16px;height:16px}
+.budgetActions #openBalance{min-height:40px;padding:7px 10px;font-size:12px;gap:5px}
+@media(max-width:620px){
+ #page>.bar:has(.budgetActions){align-items:center;gap:8px}
+ #page>.bar:has(.budgetActions)>h3{font-size:16px;max-width:100px;line-height:1.25}
+ .budgetActions{gap:6px}
+ .budgetActions #newBudget{padding:7px 10px;font-size:12px}
+ .budgetActions #openBalance{padding:7px 8px;font-size:11px}
+}
