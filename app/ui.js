@@ -884,7 +884,8 @@ function openModal(type,record=null){
    await check(db.from(table).update(data).eq("id",r.id).eq("family_id",family.id));
   });
  }else if(type==="installmentActions"){
-  body.innerHTML=`<p><b>${esc(record.title)}</b></p><p>Khoản trả góp · ${money(remaining(record))}</p><div class="transactionMenu"><button type="button" class="link" id="editSelectedInstallment">Sửa khoản trả góp</button><button type="button" class="link danger" id="deleteSelectedInstallment">Xóa khoản trả góp</button></div>`;
+  const remainingAmount=Number(record.monthly_amount)*(Number(record.total_installments)-Number(record.paid_installments));
+  body.innerHTML=`<p><b>${esc(record.title)}</b></p><p>Khoản trả góp · ${money(remainingAmount)}</p><div class="transactionMenu"><button type="button" class="link" id="editSelectedInstallment">Sửa khoản trả góp</button><button type="button" class="link danger" id="deleteSelectedInstallment">Xóa khoản trả góp</button></div>`;
   $("editSelectedInstallment").onclick=()=>{modal.close();modal.remove();openModal("installmentEdit",record)};
   $("deleteSelectedInstallment").onclick=async()=>{if(!await appConfirm({title:"Xóa khoản trả góp?",message:"Xóa khoản trả góp “"+record.title+"”? Lịch sử thanh toán của khoản này cũng sẽ bị xóa. Thao tác không thể hoàn tác.",confirmText:"Xóa khoản",danger:true}))return;modal.close();modal.remove();run("deleteInstallment_"+record.id,async()=>{const removed=await check(db.from("installment_plans").delete().eq("id",record.id).eq("family_id",family.id).select("id"));if(!removed?.length)throw Error("Không thể xóa khoản trả góp. Hãy kiểm tra quyền quản trị.");await load()})};
  }else if(type==="transactionActions"){
