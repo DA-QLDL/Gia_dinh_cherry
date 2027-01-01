@@ -521,3 +521,6 @@ dialog button[hidden]{display:none}
 /* Emphasize the opening balance and yearly income labels */
 .fundSummary>div:nth-child(1)>small,
 .fundSummary>div:nth-child(2)>small{font-weight:700;color:var(--text)}
+
+/* Emphasize the annual expense label to match the other summary labels */
+.fundSummary>div:nth-child(3)>small{font-weight:700;color:var(--text)}
