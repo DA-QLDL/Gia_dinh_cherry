@@ -533,7 +533,7 @@ function installmentPage(){
  $("newInstallment").onclick=()=>openModal("installment");
  root.querySelectorAll("[data-installpay]").forEach(b=>b.onclick=()=>openModal("installmentPay",rows.find(p=>p.id===b.dataset.installpay)));
  root.querySelectorAll("[data-edit-installment]").forEach(b=>b.onclick=()=>openModal("installmentEdit",rows.find(p=>p.id===b.dataset.editInstallment)));
- root.querySelectorAll("[data-delete-installment]").forEach(b=>b.onclick=()=>{
+ root.querySelectorAll("[data-delete-installment]").forEach(b=>b.onclick=async()=>{
   const plan=rows.find(p=>p.id===b.dataset.deleteInstallment);if(!plan)return;
   if(!await appConfirm({title:"Xóa khoản trả góp?",message:"Xóa khoản trả góp “"+plan.title+"”? Lịch sử thanh toán của khoản này cũng sẽ bị xóa. Thao tác không thể hoàn tác.",confirmText:"Xóa khoản",danger:true}))return;
   run("deleteInstallment_"+plan.id,async()=>{
@@ -776,7 +776,7 @@ function appConfirm({title="Xác nhận",message,confirmText="Đồng ý",danger
   dialog.showModal();
  });
 }
-function deleteTransaction(record){
+async function deleteTransaction(record){
  if(!(owner()||record.created_by===session.user.id))return;
  if(!await appConfirm({title:"Xóa giao dịch?",message:"Bạn có chắc muốn xóa khoản giao dịch này? Thao tác này không thể hoàn tác.",confirmText:"Xóa",danger:true}))return;
  run("deleteTx_"+record.id,async()=>{
