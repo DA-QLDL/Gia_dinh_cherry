@@ -521,7 +521,7 @@ function installmentPage(){
  root.querySelectorAll("[data-edit-installment]").forEach(b=>b.onclick=()=>openModal("installmentEdit",rows.find(p=>p.id===b.dataset.editInstallment)));
  root.querySelectorAll("[data-delete-installment]").forEach(b=>b.onclick=()=>{
   const plan=rows.find(p=>p.id===b.dataset.deleteInstallment);if(!plan)return;
-  if(!window.confirm("Xóa khoản trả góp “"+plan.title+"”? Lịch sử thanh toán của khoản này cũng sẽ bị xóa. Thao tác không thể hoàn tác."))return;
+  if(!await appConfirm({title:"Xóa khoản trả góp?",message:"Xóa khoản trả góp “"+plan.title+"”? Lịch sử thanh toán của khoản này cũng sẽ bị xóa. Thao tác không thể hoàn tác.",confirmText:"Xóa khoản",danger:true}))return;
   run("deleteInstallment_"+plan.id,async()=>{
    const removed=await check(db.from("installment_plans").delete().eq("id",plan.id).eq("family_id",family.id).select("id"));
    if(!removed?.length)throw Error("Không thể xóa khoản trả góp. Hãy kiểm tra quyền quản trị.");
@@ -748,9 +748,23 @@ function logout(){
 }
 const options=items=>items.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
 const categoryOptions=items=>options([...items].sort((a,b)=>(a.name==="Khác")-(b.name==="Khác")));
+function appConfirm({title="Xác nhận",message,confirmText="Đồng ý",danger=false}={}){
+ return new Promise(resolve=>{
+  if($("appConfirmDialog"))$("appConfirmDialog").remove();
+  const dialog=document.createElement("dialog");
+  dialog.id="appConfirmDialog";dialog.className="appConfirmDialog";
+  dialog.innerHTML='<div class="appConfirmIcon">'+I(danger?"Trash2":"CircleHelp",24)+'</div><h2>'+esc(title)+'</h2><p>'+esc(message||"Bạn có chắc chắn muốn tiếp tục?")+'</p><div class="appConfirmActions"><button type="button" class="secondary" id="appConfirmCancel">Hủy</button><button type="button" class="'+(danger?"danger":"primary")+'" id="appConfirmOk">'+esc(confirmText)+'</button></div>';
+  root.appendChild(dialog);let settled=false;
+  const finish=value=>{if(settled)return;settled=true;dialog.close();dialog.remove();resolve(value)};
+  dialog.querySelector("#appConfirmCancel").onclick=()=>finish(false);
+  dialog.querySelector("#appConfirmOk").onclick=()=>finish(true);
+  dialog.oncancel=e=>{e.preventDefault();finish(false)};
+  dialog.showModal();
+ });
+}
 function deleteTransaction(record){
  if(!(owner()||record.created_by===session.user.id))return;
- if(!window.confirm("Bạn có chắc muốn xóa khoản giao dịch này? Thao tác này không thể hoàn tác."))return;
+ if(!await appConfirm({title:"Xóa giao dịch?",message:"Bạn có chắc muốn xóa khoản giao dịch này? Thao tác này không thể hoàn tác.",confirmText:"Xóa",danger:true}))return;
  run("deleteTx_"+record.id,async()=>{
   const removed=await check(db.from("transactions").delete().eq("id",record.id).eq("family_id",family.id).select("id"));
   if(!removed?.length)throw Error("Không thể xóa giao dịch. Bạn có thể không có quyền xóa.");
