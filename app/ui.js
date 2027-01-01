@@ -48,7 +48,7 @@ function breakdown(items,small=false){
  return `<div class="breakdown"><div class="ring" style="background:conic-gradient(${stops})"><div><small>Tổng chi</small><b>${money(total)}</b></div></div>
  <div class="legend">${rows.map(([key,v],i)=>`<div><i style="background:${colors[i%colors.length]}"></i><span>${esc(key)}</span>${small?"":"<b>"+money(v)+"</b>"}<strong>${Math.round(v/total*100)}%</strong></div>`).join("")}</div></div>`;
 }
-let db,session=null,family=null,members=[],wallets=[],cats=[],tx=[],budgets=[],debts=[],notifications=[],tab="overview",scope="family",month=today().slice(0,7),busy=false,hidden=false,period="month",authScreen="intro";
+let db,session=null,family=null,members=[],wallets=[],cats=[],tx=[],budgets=[],debts=[],debtPayments=[],notifications=[],tab="overview",scope="family",month=today().slice(0,7),busy=false,hidden=false,period="month",authScreen="intro";
 let realtimeChannel=null,realtimeFamilyId=null,realtimeTimer=null,realtimeQueued=false,realtimePoll=null,fundBalanceYear=null;
 
 const catName=id=>cats.find(c=>c.id===id)?.name||"Khác";
@@ -86,7 +86,7 @@ export async function start(client){
  document.addEventListener?.("visibilitychange",()=>{if(!document.hidden)refreshReminder()});
  window.addEventListener?.("storage",()=>refreshReminder());
  db.auth.onAuthStateChange((event,s)=>{
-  if(event==="SIGNED_OUT"){stopRealtime();session=null;family=null;avatars=[];tx=[];wallets=[];budgets=[];debts=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
+  if(event==="SIGNED_OUT"){stopRealtime();session=null;family=null;avatars=[];tx=[];wallets=[];budgets=[];debts=[];debtPayments=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
   else if(event==="PASSWORD_RECOVERY"){session=s;authScreen="recover";authView()}
   else if(s&&event==="SIGNED_IN"&&session?.user.id!==s.user.id){session=s;setTimeout(load,0)}
  });
@@ -127,7 +127,7 @@ function ensureRealtime(familyId){
  if(realtimeChannel&&realtimeFamilyId===familyId)return;
  stopRealtime();realtimeFamilyId=familyId;
  const channel=db.channel("family-sync:"+familyId);
- const tables=["transactions","budgets","wallets","categories","cherry_avatars","debts","family_members","family_invites","cherry_notifications"];
+ const tables=["transactions","budgets","wallets","categories","cherry_avatars","debts","family_members","family_invites","cherry_notifications","debt_payments"];
  for(const table of tables){
   for(const event of ["INSERT","UPDATE"]){
    channel.on("postgres_changes",{event,schema:"public",table,filter:"family_id=eq."+familyId},()=>scheduleLiveRefresh(250));
@@ -157,11 +157,12 @@ async function load(){
    historyFor(f.id),
    check(db.from("budgets").select("*").eq("family_id",f.id)),
     check(db.from("debts").select("*").eq("family_id",f.id)),
+    check(db.from("debt_payments").select("*").eq("family_id",f.id)),
    check(db.from("cherry_avatars").select("kind,subject_id,photo").eq("family_id",f.id)).catch(()=>null),
    check(db.from("cherry_notifications").select("*").eq("family_id",f.id).eq("user_id",user).order("created_at",{ascending:false}).limit(100))
   ]);
   if(session?.user.id!==user)return;
-  family=f;[members,wallets,cats,tx,budgets,debts,avatars,notifications]=results;
+  family=f;[members,wallets,cats,tx,budgets,debts,debtPayments,avatars,notifications]=results;
   ensureRealtime(f.id);
   appView();processPushLink();
  }catch(e){
@@ -473,6 +474,7 @@ function debtPage(){
   const lent=rows.filter(d=>d.direction==="lent"&&d.status!=="settled").reduce((n,d)=>n+Number(d.remaining_amount),0);
   const borrowed=rows.filter(d=>d.direction==="borrowed"&&d.status!=="settled").reduce((n,d)=>n+Number(d.remaining_amount),0);
   const fmtDate=d=>d?d.split("-").reverse().join("/"):"Chưa hẹn";
+  const paymentsFor=id=>debtPayments.filter(p=>p.debt_id===id).sort((a,b)=>b.paid_on.localeCompare(a.paid_on)||b.created_at.localeCompare(a.created_at));
   $("page").innerHTML=`<div class="debtSummary"><article><small>Người khác còn nợ gia đình</small><b class="positive">${money(lent)}</b></article><article><small>Gia đình còn phải trả</small><b class="negative">${money(borrowed)}</b></article></div>
   <div class="bar"><h3>Danh sách công nợ</h3>${btn("Thêm khoản","Plus","newDebt")}</div>
   <section class="panel">${rows.length?rows.sort((a,b)=>(a.due_date||"9999").localeCompare(b.due_date||"9999")).map(d=>`<div class="debtRow"><div class="debtHead"><div><b>${esc(d.person_name)}</b><small>${d.direction==="lent"?"Cho vay · phải thu":"Đi vay · phải trả"} · Hạn: ${fmtDate(d.due_date)}</small></div><b class="${d.direction==="lent"?"positive":"negative"}">${money(d.remaining_amount)}</b></div><small>Ban đầu: ${money(d.amount)}${d.note?" · "+esc(d.note):""}</small><div class="debtActions"><span class="debtStatus ${d.status==="settled"?"settled":""}">${d.status==="settled"?"Đã tất toán":"Đang mở"}</span>${d.status!=="settled"?`<button class="link" data-repay="${esc(d.id)}">Ghi nhận trả nợ</button>`:""}</div></div>`).join(""):empty("Chưa có khoản công nợ trong sổ này.")}</section>`;
@@ -780,15 +782,14 @@ function openModal(type,record=null){
     await check(db.from("debts").insert({...scoped,direction:$("direction").value,person_name:n,amount:a,remaining_amount:a,due_date:$("dueDate").value||null,note:$("debtNote").value.trim(),status:"open"}));
    });
   }else if(type==="debtRepay"){
-   body.innerHTML=`<p><b>${esc(record.person_name)}</b> · ${record.direction==="lent"?"Khoản phải thu":"Khoản phải trả"}</p><p>Còn lại: <b>${money(record.remaining_amount)}</b></p>`+
-    amount("Số tiền thanh toán",record.remaining_amount)+field("Ngày thanh toán",'<input type="date" id="paidDate" required value="'+today()+'">');
-   save("Cập nhật công nợ",async()=>{
-    const paid=Number($("amount").value),remaining=Number(record.remaining_amount)-paid;
+   const history=paymentsFor(record.id);
+   body.innerHTML=`<p><b>${esc(record.person_name)}</b> · ${record.direction==="lent"?"Khoản phải thu":"Khoản phải trả"}</p><p>Còn lại: <b>${money(record.remaining_amount)}</b></p><h3>Lịch sử thanh toán</h3>${history.length?history.map(p=>`<div class="debtPaymentRow"><span>${p.paid_on.split("-").reverse().join("/")}${p.note?" · "+esc(p.note):""}</span><b>${money(p.amount)}</b></div>`).join(""):empty("Chưa ghi nhận lần thanh toán nào.")}${record.status==="settled"?"":amount("Số tiền thanh toán",record.remaining_amount)+field("Ngày thanh toán",'<input type="date" id="paidDate" required value="'+today()+'">')+field("Ghi chú",'<input id="paymentNote" maxlength="200" placeholder="Nội dung thanh toán (không bắt buộc)">')}`;
+   if(record.status!=="settled")save("Lưu lần thanh toán",async()=>{
+    const paid=Number($("amount").value);
     if(!Number.isFinite(paid)||paid<=0||paid>Number(record.remaining_amount))throw Error("Số tiền thanh toán phải lớn hơn 0 và không vượt số còn lại.");
-    const updated=await check(db.from("debts").update({remaining_amount:remaining,status:remaining===0?"settled":"open"}).eq("id",record.id).eq("family_id",family.id).select("id"));
-    if(!updated?.length)throw Error("Không thể cập nhật khoản công nợ này.");
+    await check(db.rpc("record_debt_payment",{p_family_id:family.id,p_debt_id:record.id,p_amount:paid,p_paid_on:$("paidDate").value,p_note:$("paymentNote").value.trim()}));
    });
-  }else if(type==="details"){
+    }else if(type==="details"){
   const items=visibleTx().filter(t=>t.wallet_id===record.id);
   body.innerHTML=`<h3>${esc(record.name)}</h3>${sums(sum(items,"income",true),sum(items,"expense",true))}<h3>Giao dịch gần đây</h3>${items.slice(0,10).map(txRow).join("")||empty("Chưa có giao dịch.")}`;
  }else if(type==="alerts"){
