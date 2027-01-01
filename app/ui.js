@@ -25,7 +25,7 @@ const nav=[
  ["debts","Công nợ","HandCoins","orange","Khoản phải thu và phải trả"],
  ["installments","Trả góp","CreditCard","violet","Theo dõi các kỳ thanh toán"],
  ["bills","Hóa đơn định kỳ","CalendarDays","blue","Lịch thanh toán và nhắc hạn"],
- ["savings","Quỹ tiết kiệm","PiggyBank","green","Mục tiêu và tích lũy"]
+ ["savings","Quỹ tiết kiệm","PiggyBank","green","Mục tiêu và tích lũy"], ["assets","Tài sản","Building2","blue","Theo dõi tài sản gia đình"]
 ];
 const glyph=(i,color)=>`<span class="glyph ${color}">${I(i,23)}</span>`;
 const categories=[
@@ -51,7 +51,7 @@ function breakdown(items,small=false){
  return `<div class="breakdown"><div class="ring" style="background:conic-gradient(${stops})"><div><small>Tổng chi</small><b>${money(total)}</b></div></div>
  <div class="legend">${rows.map(([key,v],i)=>`<div><i style="background:${colors[i%colors.length]}"></i><span>${esc(key)}</span>${small?"":"<b>"+money(v)+"</b>"}<strong>${Math.round(v/total*100)}%</strong></div>`).join("")}</div></div>`;
 }
-let db,session=null,family=null,members=[],wallets=[],cats=[],tx=[],budgets=[],debts=[],debtPayments=[],installments=[],installmentPayments=[],bills=[],billPayments=[],goals=[],goalEntries=[],notifications=[],tab="overview",scope="family",month=today().slice(0,7),busy=false,hidden=false,period="month",authScreen="intro";
+let db,session=null,family=null,members=[],wallets=[],cats=[],tx=[],budgets=[],debts=[],debtPayments=[],installments=[],installmentPayments=[],bills=[],billPayments=[],goals=[],goalEntries=[],assets=[],notifications=[],tab="overview",scope="family",month=today().slice(0,7),busy=false,hidden=false,period="month",authScreen="intro";
 let realtimeChannel=null,realtimeFamilyId=null,realtimeTimer=null,realtimeQueued=false,realtimePoll=null,fundBalanceYear=null;
 
 const catName=id=>cats.find(c=>c.id===id)?.name||"Khác";
@@ -62,7 +62,7 @@ const currentBudgets=()=>budgets.filter(b=>b.scope===scope&&b.month===month+"-01
 const owner=()=>family.owner_id===session.user.id;
 const displayName=()=>session.user.user_metadata?.display_name||session.user.email?.split("@")[0]||"Bạn";
 const titleFor=t=>nav.find(n=>n[0]===t)?.[1];
-const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",members:"Thành viên gia đình",debts:"Công nợ",installments:"Trả góp",bills:"Hóa đơn định kỳ",savings:"Quỹ tiết kiệm"};
+const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",members:"Thành viên gia đình",debts:"Công nợ",installments:"Trả góp",bills:"Hóa đơn định kỳ",savings:"Quỹ tiết kiệm",assets:"Tài sản gia đình"};
 const go=t=>{tab=t;appView();window.scrollTo(0,0)};
 const creatorName=id=>members.find(m=>m.user_id===id)?.display_name||"Không xác định";
 const performerName=t=>members.find(m=>m.user_id===(t.performed_by_user_id||t.created_by))?.display_name||"Không xác định";
@@ -90,7 +90,7 @@ export async function start(client){
  document.addEventListener?.("visibilitychange",()=>{if(!document.hidden)refreshReminder()});
  window.addEventListener?.("storage",()=>refreshReminder());
  db.auth.onAuthStateChange((event,s)=>{
-  if(event==="SIGNED_OUT"){stopRealtime();session=null;family=null;avatars=[];tx=[];wallets=[];budgets=[];debts=[];debtPayments=[];installments=[];installmentPayments=[];bills=[];billPayments=[];goals=[];goalEntries=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
+  if(event==="SIGNED_OUT"){stopRealtime();session=null;family=null;avatars=[];tx=[];wallets=[];budgets=[];debts=[];debtPayments=[];installments=[];installmentPayments=[];bills=[];billPayments=[];goals=[];goalEntries=[];assets=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
   else if(event==="PASSWORD_RECOVERY"){session=s;authScreen="recover";authView()}
   else if(s&&event==="SIGNED_IN"&&session?.user.id!==s.user.id){session=s;setTimeout(load,0)}
  });
@@ -131,7 +131,7 @@ function ensureRealtime(familyId){
  if(realtimeChannel&&realtimeFamilyId===familyId)return;
  stopRealtime();realtimeFamilyId=familyId;
  const channel=db.channel("family-sync:"+familyId);
- const tables=["transactions","budgets","wallets","categories","cherry_avatars","debts","family_members","family_invites","cherry_notifications","debt_payments","installment_plans","installment_payments","recurring_bills","recurring_bill_payments","savings_goals","savings_goal_entries"];
+ const tables=["transactions","budgets","wallets","categories","cherry_avatars","debts","family_members","family_invites","cherry_notifications","debt_payments","installment_plans","installment_payments","recurring_bills","recurring_bill_payments","savings_goals","savings_goal_entries","family_assets"];
  for(const table of tables){
   for(const event of ["INSERT","UPDATE"]){
    channel.on("postgres_changes",{event,schema:"public",table,filter:"family_id=eq."+familyId},()=>scheduleLiveRefresh(250));
@@ -167,12 +167,12 @@ async function load(){
     check(db.from("recurring_bills").select("*").eq("family_id",f.id)),
     check(db.from("recurring_bill_payments").select("*").eq("family_id",f.id)),
     check(db.from("savings_goals").select("*").eq("family_id",f.id)),
-    check(db.from("savings_goal_entries").select("*").eq("family_id",f.id)),
+    check(db.from("savings_goal_entries").select("*").eq("family_id",f.id)), check(db.from("family_assets").select("*").eq("family_id",f.id)),
    check(db.from("cherry_avatars").select("kind,subject_id,photo").eq("family_id",f.id)).catch(()=>null),
    check(db.from("cherry_notifications").select("*").eq("family_id",f.id).eq("user_id",user).order("created_at",{ascending:false}).limit(100))
   ]);
   if(session?.user.id!==user)return;
-  family=f;[members,wallets,cats,tx,budgets,debts,debtPayments,installments,installmentPayments,bills,billPayments,goals,goalEntries,avatars,notifications]=results;
+  family=f;[members,wallets,cats,tx,budgets,debts,debtPayments,installments,installmentPayments,bills,billPayments,goals,goalEntries,assets,avatars,notifications]=results;
   ensureRealtime(f.id);
   appView();processPushLink();
   syncBillNotifications().catch(e=>console.warn("Không đồng bộ được nhắc hóa đơn:",e));
@@ -433,7 +433,7 @@ function appView(){
   else if(tab==="debts")debtPage();
   else if(tab==="installments")installmentPage();
   else if(tab==="bills")billPage();
-  else if(tab==="savings")savingsPage();
+  else if(tab==="savings")savingsPage(); else if(tab==="assets")assetsPage();
  else if(isReport)report(vt);
  else if(tab==="family"){
   page.innerHTML=`<div class="functionGrid">${[...nav.slice(1,5),["family","Sổ chung","BookOpen","green","Chi tiêu gia đình"],["personal","Sổ riêng","BookLock","violet","Chi tiêu cá nhân"],...nav.slice(6)].map(n=>quick(n,true)).join("")}</div>
@@ -532,6 +532,14 @@ function savingsPage(){
  $("newGoal").onclick=()=>openModal("goal");
  root.querySelectorAll("[data-goal-entry]").forEach(b=>b.onclick=()=>openModal("goalEntry",rows.find(g=>g.id===b.dataset.goalEntry)));
  root.querySelectorAll("[data-goal-history]").forEach(b=>b.onclick=()=>openModal("goalHistory",rows.find(g=>g.id===b.dataset.goalHistory)));
+}
+function assetsPage(){
+ const rows=assets.filter(a=>a.status==="owned"&&a.scope===scope&&(scope==="family"||a.user_id===session.user.id));
+ const total=rows.reduce((n,a)=>n+Number(a.current_value),0),purchase=rows.reduce((n,a)=>n+Number(a.purchase_value),0);
+ const labels={real_estate:"Nhà đất",vehicle:"Phương tiện",electronics:"Điện tử",furniture:"Nội thất",gold:"Vàng / trang sức",business:"Góp vốn / kinh doanh",other:"Khác"};
+ $("page").innerHTML=`<div class="debtSummary"><article><small>Tổng giá trị tài sản hiện tại</small><b class="positive">${money(total)}</b></article><article><small>Giá trị lúc mua / hình thành</small><b>${money(purchase)}</b></article></div><div class="bar"><h3>Danh mục tài sản</h3>${btn("Thêm tài sản","Plus","newAsset")}</div><section class="panel">${rows.length?rows.map(a=>`<div class="debtRow"><div class="debtHead"><div><b>${esc(a.name)}</b><small>${labels[a.category]||"Khác"}</small></div><b class="positive">${money(a.current_value)}</b></div><small>Giá trị ban đầu: ${money(a.purchase_value)}${a.note?" · "+esc(a.note):""}</small><div class="debtActions"><span class="debtStatus">Đang sở hữu</span><button class="link" data-asset-edit="${esc(a.id)}">Cập nhật</button></div></div>`).join(""):empty("Chưa có tài sản trong sổ này.")}</section>`;
+ $("newAsset").onclick=()=>openModal("asset");
+ root.querySelectorAll("[data-asset-edit]").forEach(b=>b.onclick=()=>openModal("assetEdit",rows.find(a=>a.id===b.dataset.assetEdit)));
 }
 function budgetStats(b,items){
  const used=sum(items.filter(t=>!b.category_id||t.category_id===b.category_id),"expense");
@@ -908,6 +916,20 @@ function openModal(type,record=null){
   }else if(type==="goalHistory"){
    const history=goalEntries.filter(e=>e.goal_id===record.id).sort((a,b)=>b.entry_date.localeCompare(a.entry_date));
    body.innerHTML=`<p><b>${esc(record.title)}</b> · Số dư: ${money(record.current_amount)}</p>${history.length?history.map(e=>`<div class="debtPaymentRow"><span>${e.entry_date.split("-").reverse().join("/")}${e.note?" · "+esc(e.note):""}</span><b class="${e.entry_type==="deposit"?"positive":"negative"}">${e.entry_type==="deposit"?"+":"−"}${money(e.amount)}</b></div>`).join(""):empty("Chưa có giao dịch góp/rút.")}`;
+  }else if(type==="asset"||type==="assetEdit"){
+   const edit=type==="assetEdit",v=(id,n)=>'<input id="'+id+'" type="number" min="0" required value="'+(n??0)+'">';
+   body.innerHTML=field("Tên tài sản",'<input id="assetName" required maxlength="120" value="'+(edit?esc(record.name):"")+'">')+
+    field("Nhóm tài sản",'<select id="assetCategory"><option value="real_estate">Nhà đất</option><option value="vehicle">Phương tiện</option><option value="electronics">Điện tử</option><option value="furniture">Nội thất</option><option value="gold">Vàng / trang sức</option><option value="business">Góp vốn / kinh doanh</option><option value="other">Khác</option></select>')+
+    field("Giá trị ban đầu (đ)",v("assetPurchase",edit?record.purchase_value:0))+field("Giá trị hiện tại (đ)",v("assetCurrent",edit?record.current_value:0))+
+    field("Ngày mua / hình thành",'<input id="assetDate" type="date" value="'+(edit&&record.acquired_on||"")+'">')+field("Ghi chú",'<input id="assetNote" maxlength="250">');
+   if(edit)$("unused");
+   save(edit?"Cập nhật tài sản":"Lưu tài sản",async()=>{
+    const name=$("assetName").value.trim(),p=Number($("assetPurchase").value),cv=Number($("assetCurrent").value);
+    if(!name||p<0||cv<0)throw Error("Vui lòng nhập tên và giá trị tài sản hợp lệ.");
+    const data={name,category:$("assetCategory").value,purchase_value:p,current_value:cv,acquired_on:$("assetDate").value||null,note:$("assetNote").value.trim(),updated_at:new Date().toISOString()};
+    if(edit)await check(db.from("family_assets").update(data).eq("id",record.id).eq("family_id",family.id));
+    else await check(db.from("family_assets").insert({...scoped,...data,status:"owned"}));
+   });
   }else if(type==="details"){
   const items=visibleTx().filter(t=>t.wallet_id===record.id);
   body.innerHTML=`<h3>${esc(record.name)}</h3>${sums(sum(items,"income",true),sum(items,"expense",true))}<h3>Giao dịch gần đây</h3>${items.slice(0,10).map(txRow).join("")||empty("Chưa có giao dịch.")}`;
