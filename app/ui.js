@@ -710,7 +710,7 @@ function notificationCenter(body,modal){
   body.querySelectorAll("[data-notification-id]").forEach(b=>b.onclick=async()=>{
    const n=notifications.find(x=>x.id===b.dataset.notificationId);if(!n)return;
    if(!n.read_at){try{const at=new Date().toISOString();await check(db.from("cherry_notifications").update({read_at:at}).eq("id",n.id).eq("user_id",session.user.id));n.read_at=at;updateBellCount();render()}catch(e){msg(e.message||"Chưa thể cập nhật trạng thái.",true);return}}
-   if(n.target==="expense"){modal.close();modal.remove();openModal("tx")}else if(n.target==="transactions"){modal.close();modal.remove();go("transactions") }
+   if(n.target==="expense"){modal.close();modal.remove();openModal("tx")}else if(["transactions","bills"].includes(n.target)){modal.close();modal.remove();go(n.target)}
   });
  };
  render();
