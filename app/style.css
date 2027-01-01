@@ -444,3 +444,46 @@ dialog button[hidden]{display:none}
  .balanceSummary{gap:12px;padding:16px}
  .balanceSummary>div strong{font-size:16px}
 }
+
+/* Real fund balance history */
+.walletActions>div{display:flex;align-items:center;gap:8px}
+.walletActions>div>.secondary{min-height:40px;padding:8px 11px;font-size:13px;white-space:nowrap}
+.fundBalanceHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:3px 0 16px}
+.fundBalanceHeading>div{flex:1;min-width:0}
+.fundBalanceHeading h3{font-size:19px;line-height:1.3}
+.fundBalanceHeading small{margin-top:4px;line-height:1.45}
+.fundYearPicker{display:flex;align-items:center;justify-content:center;flex:none;width:112px;min-width:112px;height:44px;padding:0 10px;gap:5px;white-space:nowrap;border-radius:24px}
+.fundYearPicker span{display:inline;white-space:nowrap;font-size:13px;color:var(--muted)}
+.fundYearPicker select{display:block;width:54px;min-width:0;max-width:54px;padding:0 2px;font-size:14px;white-space:nowrap;text-align:center}
+.fundSummary{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fundSummary>div{display:grid;gap:5px;min-width:0}
+.fundSummary>div strong{font-size:clamp(16px,2vw,22px);overflow-wrap:anywhere}
+.fundClosing{grid-column:1/-1;padding-top:12px;border-top:1px solid var(--line)}
+.fundClosing strong{font-size:25px!important;color:var(--green)}
+.fundMonthList{display:grid;gap:9px}
+.fundMonthCard{padding:13px 14px;border:1px solid var(--line);border-radius:14px}
+.fundMonthTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fundMonthTop b{font-size:15px}
+.fundMonthTop strong{font-size:16px;text-align:right}
+.fundMonthFlow{display:flex;justify-content:space-between;gap:10px;margin-top:9px;padding-top:9px;border-top:1px dashed var(--line)}
+.fundMonthFlow span{display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:11px}
+.fundMonthFlow b{font-size:13px}
+@media(max-width:620px){
+ .walletActions{align-items:center;gap:8px}
+ .walletActions h3{font-size:16px}
+ .walletActions>div{gap:6px}
+ .walletActions>div>.secondary{min-height:39px;padding:7px 9px;font-size:11px;gap:4px}
+ .fundBalanceHeading{gap:7px}
+ .fundBalanceHeading h3{font-size:17px}
+ .fundBalanceHeading small{font-size:12px}
+ .fundYearPicker{width:102px;min-width:102px;height:41px;padding:0 7px;gap:3px}
+ .fundYearPicker span{font-size:12px}
+ .fundYearPicker select{width:53px;max-width:53px;font-size:14px}
+ .fundSummary{padding:16px;gap:13px}
+ .fundSummary>div strong{font-size:16px}
+ .fundClosing strong{font-size:21px!important}
+ .fundMonthPanel{padding:16px 14px}
+ .fundMonthTop{align-items:flex-start}
+ .fundMonthTop strong{font-size:14px}
+ .fundMonthFlow{gap:6px}
+}
