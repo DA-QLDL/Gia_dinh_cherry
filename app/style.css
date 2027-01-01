@@ -501,3 +501,12 @@ dialog button[hidden]{display:none}
  .walletActions>div>button{height:42px;min-height:42px;padding:0 9px;font-size:12px;gap:5px;border-radius:12px}
  .walletActions>div>button svg{width:16px;height:16px}
 }
+
+/* Ensure the year selector shows all four digits on narrow screens */
+.fundYearPicker{width:132px;min-width:132px;padding:0 10px;gap:6px}
+.fundYearPicker select{width:68px;min-width:68px;max-width:68px;flex:0 0 68px;padding:0 3px}
+@media(max-width:620px){
+ .fundYearPicker{width:132px;min-width:132px;padding:0 9px;gap:5px}
+ .fundYearPicker span{flex:0 0 auto;white-space:nowrap}
+ .fundYearPicker select{width:70px;min-width:70px;max-width:70px;flex:0 0 70px;padding:0 3px;font-size:14px}
+}
