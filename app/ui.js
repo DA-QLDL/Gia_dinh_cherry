@@ -362,7 +362,7 @@ function transactions(mt,inc,out){
  const refresh=()=>{
   const text=$("query").value.trim().toLowerCase();
   list=mt.filter(t=>(filter==="all"||t.kind===filter)&&[t.note,catName(t.category_id),t.amount,money(t.amount)].join(" ").toLowerCase().includes(text));
-  $("list").innerHTML=list.map(t=>txRow(t)+(owner()||t.created_by===session.user.id?`<div class="txActions"><button class="link" data-edit-transaction="${esc(t.id)}">Sửa</button><button class="link danger" data-delete-transaction="${esc(t.id)}">Xóa</button></div>`:"")).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
+  $("list").innerHTML=list.map(t=>txRow(t)+(owner()||t.created_by===session.user.id?`<div class="txActions"><button class="link" data-edit-transaction="${esc(t.id)}">Sửa</button><button class="link danger" id="deleteTx_${esc(t.id)}" data-delete-transaction="${esc(t.id)}">Xóa</button></div>`:"")).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
   $("count").textContent=list.length+" giao dịch";$("export").disabled=!list.length;
   page.querySelectorAll("[data-edit-transaction]").forEach(b=>b.onclick=()=>{const item=list.find(t=>String(t.id)===b.dataset.editTransaction);if(item)openModal("editTx",item)});
   page.querySelectorAll("[data-delete-transaction]").forEach(b=>b.onclick=()=>{const item=list.find(t=>String(t.id)===b.dataset.deleteTransaction);if(item)deleteTransaction(item)});
