@@ -578,7 +578,7 @@ function notificationCenter(body,modal){
   const unread=notifications.filter(n=>!n.read_at).length;
   body.innerHTML='<div class="notificationTools"><div class="segments"><button type="button" data-nfilter="all" class="'+(filter==="all"?"on":"")+'">Tất cả</button><button type="button" data-nfilter="unread" class="'+(filter==="unread"?"on":"")+'">Chưa đọc ('+unread+')</button><button type="button" data-nfilter="read" class="'+(filter==="read"?"on":"")+'">Đã đọc</button></div><button type="button" class="link" id="readAll" '+(unread?"":"disabled")+'>Đọc tất cả</button></div>'+
    (rows.map(n=>'<button type="button" class="notificationItem '+(n.read_at?"isRead":"isUnread")+'" data-notification-id="'+esc(n.id)+'"><span class="notificationIcon">'+I(n.type==="reminder"?"BellRing":n.type==="budget"?"ChartNoAxesCombined":"Info",20)+'</span><span class="notificationCopy"><b>'+esc(n.title)+'</b><span>'+esc(n.body)+'</span><small>'+new Date(n.created_at).toLocaleString("vi-VN",{dateStyle:"short",timeStyle:"short"})+'</small></span>'+(n.read_at?"":'<i class="unreadDot"></i>')+'</button>').join("")||empty(filter==="unread"?"Bạn đã đọc hết thông báo.":"Chưa có thông báo nào."))+
-   '<button type="button" class="secondary notificationReminder" id="dailySettings">'+I("BellRing",18)+' Nhắc nhập chi tiêu lúc 21:00</button>';
+   ""
   body.querySelectorAll("[data-nfilter]").forEach(b=>b.onclick=()=>{filter=b.dataset.nfilter;render()});
   $("readAll").onclick=async()=>{
    const ids=notifications.filter(n=>!n.read_at).map(n=>n.id);if(!ids.length)return;
@@ -591,7 +591,6 @@ function notificationCenter(body,modal){
    if(!n.read_at){try{const at=new Date().toISOString();await check(db.from("cherry_notifications").update({read_at:at}).eq("id",n.id).eq("user_id",session.user.id));n.read_at=at;updateBellCount();render()}catch(e){msg(e.message||"Chưa thể cập nhật trạng thái.",true);return}}
    if(n.target==="expense"){modal.close();modal.remove();openModal("tx")}
   });
-  $("dailySettings").onclick=()=>{modal.close();modal.remove();openModal("reminder")};
  };
  render();
 }
