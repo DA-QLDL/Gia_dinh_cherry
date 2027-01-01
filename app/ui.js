@@ -498,7 +498,7 @@ function fundBalancePage(vw,vt,year){
  const history=Array.from({length:12},(_,i)=>{
   const m=String(i+1).padStart(2,"0"),key=year+"-"+m;
   const items=vt.filter(t=>t.occurred_on?.startsWith(key));
-  const nextDate=new Date(Number(year),i+1,1).toISOString().slice(0,10);
+  const nextDate=i===11?(Number(year)+1)+"-01-01":String(year)+"-"+String(i+2).padStart(2,"0")+"-01";
   const through=vt.filter(t=>t.occurred_on&&t.occurred_on<nextDate);
   return {key,month:m,income:sum(items,"income"),expense:sum(items,"expense"),balance:opening+sum(through,"income")-sum(through,"expense")};
  });
