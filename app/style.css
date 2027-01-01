@@ -571,3 +571,10 @@ dialog button[hidden]{display:none}
 .debtStatus.overdue{color:#b42318;background:#fee4e2}
 
 .debtStatus.dueToday{color:#9a6700;background:#fff2cc}
+
+.goalRow{padding:14px 0;border-bottom:1px solid var(--line)}
+.goalRow:last-child{border-bottom:0}
+.goalTrack{height:9px;margin:12px 0 7px;border-radius:20px;background:var(--tint);overflow:hidden}
+.goalTrack i{display:block;height:100%;border-radius:20px;background:var(--green)}
+.goalRow>small{font-size:12px;color:var(--muted)}
+.debtActions button:disabled{opacity:.4;pointer-events:none}
