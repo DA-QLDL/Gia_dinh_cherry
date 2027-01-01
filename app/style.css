@@ -282,3 +282,6 @@ dialog .brand img{width:84px}
  .tools #export{padding:10px 9px;font-size:14px;gap:5px}
  .tools .search{padding:0 9px;gap:6px}
 }
+dialog button[hidden]{display:none}
+#pushStatus{font-size:15px;color:var(--muted);line-height:1.5;margin-bottom:4px}
+#stopPush{width:100%;margin-top:6px}

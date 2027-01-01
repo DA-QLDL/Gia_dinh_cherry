@@ -1,3 +1,4 @@
+import {deviceStatus,enablePush,disablePush,testPush} from "./push.js";
 import {icon as I} from './icons.js';
 import {makeXlsx} from './excel.js';
 const $=id=>document.getElementById(id);
@@ -66,6 +67,7 @@ async function run(id,action){
 async function check(request){const {data,error}=await request;if(error)throw error;return data}
 export async function start(client){
  db=client;
+ if(typeof navigator!=="undefined")navigator.serviceWorker?.addEventListener("message",e=>{if(e.data?.type==="cherry-expense")openExpenseFromPush()});
  window.setInterval?.(refreshReminder,15000);
  document.addEventListener?.("visibilitychange",()=>{if(!document.hidden)refreshReminder()});
  window.addEventListener?.("storage",()=>refreshReminder());
@@ -110,7 +112,7 @@ async function load(){
   ]);
   if(session?.user.id!==user)return;
   family=f;[members,wallets,cats,tx,budgets,avatars]=results;
-  appView();
+  appView();processPushLink();
  }catch(e){
   if(session?.user.id!==user)return;
   root.innerHTML=`<main class="setup"><section class="box">${brand()}<h2>Không thể tải dữ liệu</h2><p>${esc(e.message)}</p>${btn("Thử lại","RefreshCw","retry")}${btn("Đăng xuất","LogOut","logout","plain")}</section></main>`;
@@ -240,7 +242,7 @@ function photoEditor(body,kind){
  if(reset)reset.onclick=()=>submit("resetPhoto","");
 }
 
-// Per-account, on this device. ChatGPT reminders are independent.
+// Per-account, on this device. The in-app banner and system notifications are independent.
 const reminderKey=()=>"cherry:daily:"+session.user.id;
 let fallbackPref={};
 function reminderPref(){
@@ -267,11 +269,37 @@ function attachReminder(){
  refreshReminder();
 }
 function reminderSettings(body){
- const enabled=reminderPref()!=="off";
- body.innerHTML='<p>Nhắc nhập chi tiêu hằng ngày từ 21:00 đến hết ngày, theo giờ Việt Nam, khi mở Cherry trên thiết bị này.</p>'+
- '<label class="reminderToggle"><input type="checkbox" id="enableReminder" '+(enabled?"checked":"")+'> Nhắc trong ứng dụng</label>'+
- '<small>Cài đặt này không thay đổi lời nhắc riêng trên ChatGPT.</small>';
+ const enabled=reminderPref()!=="off",user=session.user.id;
+ body.innerHTML='<p>Cherry nhắc nhập chi tiêu lúc <b>21:00 hằng ngày</b> theo giờ Việt Nam. Bật thông báo để nhận cả khi đã đóng ứng dụng.</p>'+
+ '<div id="pushStatus" role="status">Đang kiểm tra thiết bị…</div>'+
+ btn("Bật thông báo","BellRing","enablePush")+btn("Gửi thử","Bell","tryPush","secondary")+
+ btn("Tắt thông báo","X","stopPush","plain")+
+ '<label class="reminderToggle"><input type="checkbox" id="enableReminder" '+(enabled?"checked":"")+'> Hiện lời nhắc khi mở Cherry</label>'+
+ '<small>Trên iPhone, hãy thêm Cherry vào Màn hình chính rồi mở từ biểu tượng. Khi đăng xuất, thiết bị này ngừng nhận thông báo.</small>';
  $("enableReminder").onchange=e=>setReminder(e.target.checked?"on":"off");
+ const status=$("pushStatus"),enable=$("enablePush"),test=$("tryPush"),stop=$("stopPush");
+ const update=async()=>{
+  const state=await deviceStatus(db,user).catch(()=>"error");
+  status.textContent={on:"Đã bật trên thiết bị này.",off:"Chưa bật trên thiết bị này.",denied:"Thông báo bị chặn. Hãy cho phép trong cài đặt thiết bị rồi mở lại Cherry.",unsupported:"Trình duyệt chưa hỗ trợ thông báo đẩy. Hãy mở bằng trình duyệt khác hoặc từ Màn hình chính.",error:"Không kiểm tra được. Hãy thử lại khi có mạng."}[state];
+  enable.hidden=state!=="off";test.hidden=stop.hidden=state!=="on";
+ };
+ enable.hidden=test.hidden=stop.hidden=true;
+ enable.onclick=()=>run("enablePush",async()=>{try{await enablePush(db,user);msg("Đã bật. Chọn Gửi thử để kiểm tra.")}finally{await update()}});
+ stop.onclick=()=>run("stopPush",async()=>{await disablePush(db,user);await update();msg("Đã tắt thông báo trên thiết bị này.")});
+ test.onclick=()=>run("tryPush",async()=>{await testPush(db,user);msg("Máy chủ đã gửi thông báo thử. Anh kiểm tra khay thông báo nhé.")});
+ update();
+}
+function openExpenseFromPush(){
+ if(!session||!family||$("modal")||$("logoutDialog"))return;
+ openModal("tx");
+}
+function processPushLink(){
+ if(!window.location?.href)return;
+ const url=new URL(window.location.href);
+ if(url.searchParams.get("entry")!=="expense")return;
+ url.searchParams.delete("entry");
+ window.history.replaceState(null,"",url);
+ openExpenseFromPush();
 }
 
 function appView(){
@@ -421,7 +449,7 @@ function logout(){
  submit.onclick=async()=>{
   if(submit.disabled)return;
   submit.disabled=cancel.disabled=true;status.className="notice";status.textContent="Đang đăng xuất…";
-  try{await check(db.auth.signOut({scope:"local"}))}
+  try{if(typeof navigator!=="undefined")await disablePush(db,session.user.id);await check(db.auth.signOut({scope:"local"}))}
   catch{
    if(!session)return;
    status.className="notice error";status.textContent="Chưa thể đăng xuất. Vui lòng thử lại.";
