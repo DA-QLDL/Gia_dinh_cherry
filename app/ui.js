@@ -554,7 +554,7 @@ function deleteTransaction(record){
  });
 }
 
-function notificationCenter(body){
+function notificationCenter(body,modal){
  let filter="all";
  const render=()=>{
   const rows=notifications.filter(n=>filter==="all"||(filter==="unread"&&!n.read_at)||(filter==="read"&&n.read_at));
@@ -657,7 +657,7 @@ function openModal(type,record=null){
   const items=visibleTx().filter(t=>t.wallet_id===record.id);
   body.innerHTML=`<h3>${esc(record.name)}</h3>${sums(sum(items,"income"),sum(items,"expense"))}<h3>Giao dịch gần đây</h3>${items.slice(0,10).map(txRow).join("")||empty("Chưa có giao dịch.")}`;
  }else if(type==="alerts"){
-  notificationCenter(body);
+  notificationCenter(body,modal);
  }else if(type==="invite"){
   body.innerHTML='<p>Gửi mã cho người thân để họ tham gia sổ chung.</p>'+btn("Tạo mã mời","QrCode","makeInvite");
   $("makeInvite").onclick=()=>run("makeInvite",async()=>{
