@@ -37,7 +37,7 @@ const periodText=key=>"Tháng "+key.slice(5,7)+"/"+key.slice(0,4);
 const colors=["#4c9c36","#f7b532","#ee537a","#399fdc","#9470d4","#25b8a5"];
 function breakdown(items,small=false){
  const groups=new Map();
- items.filter(t=>t.kind==="expense").forEach(t=>{const key=catName(t.category_id);groups.set(key,(groups.get(key)||0)+Number(t.amount))});
+ items.filter(t=>t.kind==="expense"&&!t.transfer_group_id).forEach(t=>{const key=catName(t.category_id);groups.set(key,(groups.get(key)||0)+Number(t.amount))});
  let rows=[...groups].sort((a,b)=>b[1]-a[1]);
  if(small&&rows.length>5)rows=[...rows.slice(0,4),["Còn lại",rows.slice(4).reduce((s,r)=>s+r[1],0)]];
  const total=sum(items,"expense");
@@ -61,7 +61,7 @@ const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",
 const go=t=>{tab=t;appView();window.scrollTo(0,0)};
 const creatorName=id=>members.find(m=>m.user_id===id)?.display_name||"Không xác định";
 const performerName=t=>members.find(m=>m.user_id===(t.performed_by_user_id||t.created_by))?.display_name||"Không xác định";
-const txRow=t=>`<div class="tx ${t.kind==="income"?"tx-income":"tx-expense"}">${categoryIcon(catName(t.category_id),t.kind==="income")}<div class="txmeta"><b>${esc(t.note||catName(t.category_id))}</b><small>${esc(catName(t.category_id))} · ${esc(t.occurred_on?.split("-").reverse().join("/"))}</small><small class="txCreator"><b class="${t.kind==="income"?"income":"expense"}">${t.kind==="income"?"Người thu:":"Người chi:"}</b> ${esc(performerName(t))}</small></div>${!t.transfer_group_id&&(owner()||t.created_by===session.user.id)?`<button type="button" class="txAmountLink ${t.kind==="income"?"positive":"negative"}" data-transaction-menu="${esc(t.id)}" aria-label="Quản lý giao dịch ${esc(t.note||catName(t.category_id))}">${t.kind==="income"?"+":"−"}${money(t.amount)}</button>`:`<strong class="${t.kind==="income"?"positive":"negative"}">${t.kind==="income"?"+":"−"}${money(t.amount)}</strong>`}</div>`;
+const txRow=t=>`<div class="tx ${t.kind==="income"?"tx-income":"tx-expense"}">${categoryIcon(t.transfer_group_id?"Chuyển tiền":catName(t.category_id),t.kind==="income")}<div class="txmeta"><b>${esc(t.note||catName(t.category_id))}</b><small>${esc(t.transfer_group_id?"Chuyển tiền nội bộ":catName(t.category_id))} · ${esc(t.occurred_on?.split("-").reverse().join("/"))}</small><small class="txCreator"><b class="${t.kind==="income"?"income":"expense"}">${t.kind==="income"?"Người thu:":"Người chi:"}</b> ${esc(performerName(t))}</small><small class="txCreator">Người ghi nhận: ${esc(creatorName(t.created_by))}</small></div>${!t.transfer_group_id&&(owner()||t.created_by===session.user.id)?`<button type="button" class="txAmountLink ${t.kind==="income"?"positive":"negative"}" data-transaction-menu="${esc(t.id)}" aria-label="Quản lý giao dịch ${esc(t.note||catName(t.category_id))}">${t.kind==="income"?"+":"−"}${money(t.amount)}</button>`:`<strong class="${t.kind==="income"?"positive":"negative"}">${t.kind==="income"?"+":"−"}${money(t.amount)}</strong>`}</div>`;
 async function run(id,action){
  const button=$(id);if(button.disabled)return;
  button.disabled=true;msg("Đang xử lý…");
@@ -542,7 +542,7 @@ function budgetPage(mt,out){
 }
 function report(vt){
  const year=Number(month.slice(0,4)),m=Number(month.slice(5)),q=Math.ceil(m/3);
- const items=vt.filter(t=>period==="month"?t.occurred_on?.startsWith(month):t.occurred_on?.startsWith(year+"-")&&(period==="year"||Math.ceil(Number(t.occurred_on.slice(5,7))/3)===q));
+ const items=vt.filter(t=>!t.transfer_group_id&&(period==="month"?t.occurred_on?.startsWith(month):t.occurred_on?.startsWith(year+"-")&&(period==="year"||Math.ceil(Number(t.occurred_on.slice(5,7))/3)===q)));
  const income=sum(items,"income"),expense=sum(items,"expense");
  const memberStats=members.map(member=>{
   const memberItems=items.filter(t=>(t.performed_by_user_id||t.created_by)===member.user_id);
