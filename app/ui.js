@@ -54,6 +54,7 @@ let realtimeChannel=null,realtimeFamilyId=null,realtimeTimer=null,realtimeQueued
 const catName=id=>cats.find(c=>c.id===id)?.name||"Khác";
 const visibleWallets=()=>wallets.filter(w=>w.scope===scope&&(scope==="family"||w.owner_user_id===session.user.id));
 const visibleTx=()=>tx.filter(t=>t.scope===scope&&(scope==="family"||t.user_id===session.user.id));
+const paymentsFor=id=>debtPayments.filter(p=>p.debt_id===id).sort((a,b)=>b.paid_on.localeCompare(a.paid_on)||b.created_at.localeCompare(a.created_at));
 const currentBudgets=()=>budgets.filter(b=>b.scope===scope&&b.month===month+"-01"&&(scope==="family"||b.user_id===session.user.id));
 const owner=()=>family.owner_id===session.user.id;
 const displayName=()=>session.user.user_metadata?.display_name||session.user.email?.split("@")[0]||"Bạn";
@@ -474,7 +475,7 @@ function debtPage(){
   const lent=rows.filter(d=>d.direction==="lent"&&d.status!=="settled").reduce((n,d)=>n+Number(d.remaining_amount),0);
   const borrowed=rows.filter(d=>d.direction==="borrowed"&&d.status!=="settled").reduce((n,d)=>n+Number(d.remaining_amount),0);
   const fmtDate=d=>d?d.split("-").reverse().join("/"):"Chưa hẹn";
-  const paymentsFor=id=>debtPayments.filter(p=>p.debt_id===id).sort((a,b)=>b.paid_on.localeCompare(a.paid_on)||b.created_at.localeCompare(a.created_at));
+
   $("page").innerHTML=`<div class="debtSummary"><article><small>Người khác còn nợ gia đình</small><b class="positive">${money(lent)}</b></article><article><small>Gia đình còn phải trả</small><b class="negative">${money(borrowed)}</b></article></div>
   <div class="bar"><h3>Danh sách công nợ</h3>${btn("Thêm khoản","Plus","newDebt")}</div>
   <section class="panel">${rows.length?rows.sort((a,b)=>(a.due_date||"9999").localeCompare(b.due_date||"9999")).map(d=>`<div class="debtRow"><div class="debtHead"><div><b>${esc(d.person_name)}</b><small>${d.direction==="lent"?"Cho vay · phải thu":"Đi vay · phải trả"} · Hạn: ${fmtDate(d.due_date)}</small></div><b class="${d.direction==="lent"?"positive":"negative"}">${money(d.remaining_amount)}</b></div><small>Ban đầu: ${money(d.amount)}${d.note?" · "+esc(d.note):""}</small><div class="debtActions"><span class="debtStatus ${d.status==="settled"?"settled":""}">${d.status==="settled"?"Đã tất toán":"Đang mở"}</span>${d.status!=="settled"?`<button class="link" data-repay="${esc(d.id)}">Ghi nhận trả nợ</button>`:""}</div></div>`).join(""):empty("Chưa có khoản công nợ trong sổ này.")}</section>`;
