@@ -530,8 +530,13 @@ function budgetPage(mt,out){
  const pct=total?Math.round(out/total*100):0;
  const progress=Math.min(pct,100);
  const carryNote=carryTotal?'<p class="carryNote">Bao gồm '+money(carryTotal)+' số dư ngân sách chuyển từ tháng trước.</p>':"";
+ const [budgetYear,budgetMonth]=month.split("-").map(Number),daysInMonth=new Date(budgetYear,budgetMonth,0).getDate();
+ const todayMonth=today().slice(0,7),elapsedDays=month<todayMonth?daysInMonth:month===todayMonth?Number(today().slice(8,10)):0;
+ const daysLeft=month<todayMonth?0:Math.max(0,daysInMonth-elapsedDays),averageDaily=elapsedDays?out/elapsedDays:0,remaining=total-out;
+ const dailyAllowance=daysLeft&&total>0?Math.max(0,remaining)/daysLeft:0;
  $("page").innerHTML=`<section class="panel budgetTop"><div class="ring" style="background:conic-gradient(${pct>100?"#e33f60":"#4b9b30"} ${progress}%,#dff1d4 0)"><div><small>Đã chi</small><b class="negative">${money(out)}</b><small>${total?"/ "+money(total):"Chưa đặt hạn mức"}</small>${total?"<strong>"+pct+"%</strong>":""}</div></div>
  <div><h3>${overall?"Ngân sách tháng":"Tổng hạn mức"}</h3><strong>${money(total)}</strong>${total?"<p>"+(total>=out?"Còn lại ":"Vượt mức ")+money(Math.abs(total-out))+"</p>":""}${carryNote}</div></section>
+ <section class="budgetDaily"><article><small>Chi trung bình / ngày</small><b>${money(averageDaily)}</b><span>${elapsedDays?"Tính trên "+elapsedDays+" ngày đã qua":"Chưa có ngày ghi nhận"}</span></article><article><small>Có thể chi / ngày còn lại</small><b class="${remaining<0?"negative":"positive"}">${money(dailyAllowance)}</b><span>${daysLeft?daysLeft+" ngày còn lại trong tháng":remaining<0?"Đã vượt hạn mức":"Đã hết kỳ ngân sách"}</span></article></section>
  ${carryTotal?`<section class="panel carryPanel"><b>Ngân sách dư chuyển từ tháng trước</b><strong class="positive">+${money(carryTotal)}</strong><small>Đã tự động cộng vào ngân sách tháng ${month.slice(5,7)}/${month.slice(0,4)}. Đây là hạn mức chi tiêu chuyển tiếp, không phải khoản tiền được cộng vào ví.</small></section>`:""}
  <div class="bar"><h3>Hạn mức chi tiêu</h3><div class="budgetActions">${btn("Thêm","Plus","newBudget")}</div></div>
  <section class="panel">${bs.map((b,i)=>{
