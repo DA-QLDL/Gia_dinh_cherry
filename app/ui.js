@@ -362,10 +362,12 @@ function transactions(mt,inc,out){
  const refresh=()=>{
   const text=$("query").value.trim().toLowerCase();
   list=mt.filter(t=>(filter==="all"||t.kind===filter)&&[t.note,catName(t.category_id),t.amount,money(t.amount)].join(" ").toLowerCase().includes(text));
-  $("list").innerHTML=list.map(t=>txRow(t)+(owner()||t.created_by===session.user.id?`<div class="txActions"><button class="link" data-edit-transaction="${esc(t.id)}">Sửa</button><button class="link danger" id="deleteTx_${esc(t.id)}" data-delete-transaction="${esc(t.id)}">Xóa</button></div>`:"")).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
+  $("list").innerHTML=list.map(t=>txRow(t)+(owner()||t.created_by===session.user.id?`<div class="txActions"><button type="button" class="link" data-transaction-menu="${esc(t.id)}">Sửa / Xóa</button></div>`:"")).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
   $("count").textContent=list.length+" giao dịch";$("export").disabled=!list.length;
-  page.querySelectorAll("[data-edit-transaction]").forEach(b=>b.onclick=()=>{const item=list.find(t=>String(t.id)===b.dataset.editTransaction);if(item)openModal("editTx",item)});
-  page.querySelectorAll("[data-delete-transaction]").forEach(b=>b.onclick=()=>{const item=list.find(t=>String(t.id)===b.dataset.deleteTransaction);if(item)deleteTransaction(item)});
+  page.querySelectorAll("[data-transaction-menu]").forEach(b=>b.onclick=()=>{
+   const item=list.find(t=>String(t.id)===b.dataset.transactionMenu);if(!item)return;
+   openModal("transactionActions",item);
+  });
  };
  $("query").oninput=refresh;
  const filters=page.querySelectorAll("[data-filter]");
@@ -474,7 +476,7 @@ function deleteTransaction(record){
  });
 }
 function openModal(type,record=null){
- const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo ngân sách",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví"}[type];
+ const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo ngân sách",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví"}[type];
  root.insertAdjacentHTML("beforeend",`<dialog aria-labelledby="modalTitle" id="modal"><div class="bar"><h2 id="modalTitle">${title}</h2><button class="round" id="close" aria-label="Đóng">${I("X")}</button></div><div id="modalBody"></div>${notice}</dialog>`);
  const modal=$("modal"),body=$("modalBody");
  $("close").onclick=()=>modal.close();
@@ -489,7 +491,12 @@ function openModal(type,record=null){
  const amount=(label,value="")=>field(label,'<input type="number" inputmode="numeric" id="amount" required min="1" step="1" placeholder="0" value="'+esc(value)+'">');
  const list=visibleTx().filter(t=>t.occurred_on?.startsWith(month));
  const expenseCats=cats.filter(c=>c.kind==="expense");
- if(type==="photo")photoEditor(body,record);
+ if(type==="transactionActions"){
+  body.innerHTML=`<p><b>${esc(record.note||catName(record.category_id))}</b></p><p>${record.kind==="income"?"Khoản thu":"Khoản chi"} · ${money(record.amount)}</p>
+  <div class="transactionMenu"><button type="button" class="link" id="editSelectedTx">Sửa giao dịch</button><button type="button" class="link danger" id="deleteSelectedTx">Xóa giao dịch</button></div>`;
+  $("editSelectedTx").onclick=()=>{modal.close();modal.remove();openModal("editTx",record)};
+  $("deleteSelectedTx").onclick=()=>{modal.close();modal.remove();deleteTransaction(record)};
+ }else if(type==="photo")photoEditor(body,record);
  else if(type==="reminder")reminderSettings(body);
  else if(type==="tx"){
   const vw=visibleWallets();
