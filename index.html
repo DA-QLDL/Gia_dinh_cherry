@@ -76,6 +76,29 @@
  .balance-card,.quick-grid,.home-panel,.section-intro,.budget-summary,.report-summary,.family-banner{max-width:100%}
 }
 @media(min-width:651px){.mobile-welcome{display:none}.content{max-width:1120px}}
+
+/* Transaction search and filter controls */
+.transaction-tools{margin-bottom:12px}
+.tx-search{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid #e5ebe3;border-radius:14px;padding:0 13px;height:48px;box-shadow:0 4px 12px #294d3107}
+.tx-search span{font-size:23px;color:#77917c}.tx-search input{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;width:100%;min-width:0;height:44px;font-size:14px!important;padding:8px 0!important}
+.tx-filter-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 7px}
+.filter-tabs{display:flex;gap:4px;background:#edf2ec;border-radius:12px;padding:4px;min-width:0}
+.filter-tabs button{border:0;background:transparent;border-radius:9px;padding:8px 10px;color:#7e8d80;font-size:11px;font-weight:700;white-space:nowrap;min-height:34px}
+.filter-tabs button.on{background:#fff;color:#315d49;box-shadow:0 2px 6px #223c2410}
+.export-button{border:0;border-radius:10px;background:#e7f1e6;color:#315d49;padding:9px 12px;font-size:11px;font-weight:800;min-height:36px;white-space:nowrap}
+.transaction-tools .filter-pills{margin:8px 2px 0}
+@media(max-width:650px){
+ .modalbg{align-items:end;padding:0;background:#17271e88}
+ .modal{width:100%;max-width:none;border-radius:23px 23px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));max-height:min(88svh,760px);overscroll-behavior:contain}
+ .modalhead{position:sticky;top:-20px;background:#fff;padding:3px 0 12px;margin-bottom:8px;z-index:2}
+ .modalhead button{width:40px;height:40px}
+ .modal .field{font-size:13px;margin:14px 0}
+ .modal .field input,.modal .field select{height:52px;font-size:16px!important;border-radius:13px}
+ .modal .primary.wide{min-height:52px;font-size:15px;margin-top:8px}
+ .tx-search{height:46px}.tx-search input{font-size:14px!important}
+ .filter-tabs{flex:1}.filter-tabs button{padding:7px 8px;font-size:10px;flex:1}
+ .export-button{padding:8px 10px}
+}
 </style></head><body><div id="app"><div class="empty">Đang mở Gia Đình Cherry…</div></div>
 <script type="module">
 import{createClient}from"https://esm.sh/@supabase/supabase-js@2";
@@ -118,9 +141,16 @@ page.innerHTML='<section class="balance-card"><div class="balance-top"><div><sma
 $("allTx").onclick=()=>{tab="transactions";appView()};$("allBudget").onclick=()=>{tab="budgets";appView()};if($("newBudget"))$("newBudget").onclick=()=>openModal("budget");document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{tab=b.dataset.go;appView()});
 }
 if(tab==="transactions"){
-const list=vt.filter(t=>(t.occurred_on||"").startsWith(month));
-page.innerHTML='<div class="filter-pills"><span>'+list.length+' giao dịch</span><button id="export">↓ Xuất CSV</button></div><section class="panel transaction-panel"><div class="panelhead"><div><h3>Tháng '+month.slice(5,7)+'/'+month.slice(0,4)+'</h3><p>Danh sách thu chi của bạn</p></div></div>'+(list.length?list.map(txRow).join(""):'<div class="empty">Chưa có giao dịch trong tháng này.</div>')+'</section>';
-$("export").onclick=()=>{const rows=[["Ngày","Loại","Danh mục","Số tiền","Ghi chú"],...vt.map(t=>[t.occurred_on,t.kind,catName(t.category_id),t.amount,t.note||""])];const blob=new Blob(["\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\n")],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="gia-dinh-cherry-"+month+".csv";a.click();URL.revokeObjectURL(a.href)};
+let txFilter="all",txQuery="";
+const renderTransactions=()=>{
+const monthList=vt.filter(t=>(t.occurred_on||"").startsWith(month));
+const list=monthList.filter(t=>(txFilter==="all"||t.kind===txFilter)&&(!txQuery||(String(t.note||"")+" "+catName(t.category_id)+" "+String(t.amount)).toLocaleLowerCase("vi").includes(txQuery.toLocaleLowerCase("vi"))));
+page.innerHTML='<div class="transaction-tools"><label class="tx-search"><span>⌕</span><input id="txSearch" type="search" placeholder="Tìm ghi chú, danh mục, số tiền..." value="'+esc(txQuery)+'"></label><div class="tx-filter-row"><div class="filter-tabs"><button data-txf="all" class="'+(txFilter==="all"?"on":"")+'">Tất cả</button><button data-txf="income" class="'+(txFilter==="income"?"on":"")+'">Khoản thu</button><button data-txf="expense" class="'+(txFilter==="expense"?"on":"")+'">Khoản chi</button></div><button id="export" class="export-button">↓ CSV</button></div><div class="filter-pills"><span>'+list.length+' / '+monthList.length+' giao dịch trong tháng</span></div></div><section class="panel transaction-panel"><div class="panelhead"><div><h3>Tháng '+month.slice(5,7)+'/'+month.slice(0,4)+'</h3><p>Danh sách thu chi của bạn</p></div></div>'+(list.length?list.map(txRow).join(""):'<div class="empty">'+(monthList.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.")+'</div>')+'</section>';
+$("txSearch").oninput=e=>{txQuery=e.target.value;const pos=e.target.selectionStart;renderTransactions();const input=$("txSearch");input.focus();input.setSelectionRange(pos,pos)};
+document.querySelectorAll("[data-txf]").forEach(b=>b.onclick=()=>{txFilter=b.dataset.txf;renderTransactions()});
+$("export").onclick=()=>{const rows=[["Ngày","Loại","Danh mục","Số tiền","Ghi chú"],...list.map(t=>[t.occurred_on,t.kind,catName(t.category_id),t.amount,t.note||""])];const blob=new Blob(["\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\n")],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="gia-dinh-cherry-"+month+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+};
+renderTransactions();
 }
 if(tab==="wallets"){
 page.innerHTML='<div class="section-intro"><div><h2>Các ví của gia đình</h2><p>Theo dõi tiền mặt và tài khoản</p></div><button class="primary" id="newWallet">＋ Thêm ví</button></div><section class="walletgrid">'+(vw.map(w=>{const amount=Number(w.opening_balance||0)+vt.filter(t=>t.wallet_id===w.id).reduce((a,t)=>a+(t.kind==="income"?Number(t.amount):t.kind==="expense"?-Number(t.amount):0),0);return '<article class="wallet"><small>'+(w.scope==="family"?"SỔ CHUNG":"SỔ CÁ NHÂN")+'</small><h3>'+esc(w.name)+'</h3><b>'+money(amount)+'</b><span class="wallet-foot">Số dư hiện tại</span></article>'}).join("")||'<div class="empty">Chưa có ví trong sổ này.</div>')+'</section>';
