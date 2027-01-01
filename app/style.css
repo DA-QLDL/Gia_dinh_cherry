@@ -631,7 +631,7 @@ dialog button[hidden]{display:none}
 
 /* Group the all-functions screen into clearly separated mobile-first clusters */
 .functionSections{display:grid;gap:14px}
-.functionSection{--sectionTone:#287b3d;--sectionTint:#edf7ec;min-width:0;padding:13px;border:1px solid var(--line);border-left:4px solid var(--sectionTone);border-radius:19px;background:linear-gradient(145deg,var(--sectionTint),#fff 46%);box-shadow:var(--shadow)}
+.functionSection{--sectionTone:#287b3d;--sectionTint:#edf7ec;min-width:0;padding:13px;border:1px solid var(--line);border-radius:19px;background:linear-gradient(145deg,var(--sectionTint),#fff 46%);box-shadow:var(--shadow)}
 .functionSection.orange{--sectionTone:#c76a1c;--sectionTint:#fff5e8}
 .functionSection.violet{--sectionTone:#8844b8;--sectionTint:#f7effb}
 .functionSection.blue{--sectionTone:#247db5;--sectionTint:#edf6fc}
