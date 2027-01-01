@@ -87,13 +87,13 @@ export async function start(client){
  if(!window.__cherryHistoryBound){
   window.__cherryHistoryBound=true;
   if(window.history?.replaceState)window.history.replaceState({cherryApp:true,tab:"overview"},"",window.location.pathname+window.location.search);
+  // Add a protected Home entry immediately and whenever Back returns to Home.
+  if(window.history?.pushState)window.history.pushState({cherryApp:true,tab:"overview",homeGuard:true},"",window.location.pathname+window.location.search+"#home");
   window.addEventListener("popstate",e=>{
    if(!session)return;
-   const isAppState=!!(e.state?.cherryApp&&e.state.tab);
-   const next=isAppState?e.state.tab:"overview";
+   const next=e.state?.cherryApp&&e.state.tab?e.state.tab:"overview";
    tab=next;appView();window.scrollTo(0,0);
-   // Keep one protected history entry at the home screen so repeated Back gestures never close the app.
-   if(next==="overview"&&!isAppState){
+   if(next==="overview"&&window.history?.pushState){
     window.history.pushState({cherryApp:true,tab:"overview",homeGuard:true},"",window.location.pathname+window.location.search+"#home");
    }
   });
