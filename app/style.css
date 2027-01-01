@@ -258,3 +258,27 @@ dialog .brand img{width:84px}
 @media(max-width:345px){.sum .glyph{display:none}.sum{justify-content:center}.legend>div{gap:4px}.breakdown{gap:8px}.quick{font-size:12px}.nav{font-size:10px}.balance{margin-left:6px;margin-right:6px}.panel .bar .link{white-space:normal}}
 @media(max-height:720px) and (max-width:680px){.portrait{height:250px;background-size:510px auto}.welcome .brand{font-size:33px}.welcome .brand img{width:58px}.welcome .primary{margin-top:12px}.login h2{margin:16px 0}.login .brand img{width:56px}}
 
+
+/* Profile photos and the daily expense prompt */
+.profileImg{display:block;object-fit:cover;width:100%;height:100%;border-radius:50%;min-width:0;min-height:0}
+.editPhoto{position:relative;flex:none}
+.editPhoto:hover,.editPhoto:focus-visible{outline:3px solid #88cd8e;outline-offset:2px}
+.accountPhoto{width:42px;height:42px;border-radius:50%;color:var(--green);background:#edf6ec}
+.account b,.familyHead h2,.greeting h1{overflow-wrap:anywhere}
+#photoFile{width:100%;padding:9px 5px;font-size:14px}
+#resetPhoto{width:100%;margin-top:6px}
+.tools #export{white-space:nowrap}
+#exportError:empty{display:none}
+#exportError{color:#b21e43}
+#dailyReminder:not([hidden]){display:flex;align-items:center;gap:10px;background:#e7f6e5;color:#185731;border-radius:16px;padding:10px 14px;margin:0 auto var(--gap);max-width:850px}
+#dailyReminder b{flex:1;font-size:15px}
+#dailyReminder .secondary{white-space:nowrap;padding:9px 12px}
+#dailyReminder .round{background:transparent;width:34px;color:#235833}
+.reminderToggle{display:flex;gap:12px;align-items:center;font-weight:700;padding:12px 0;cursor:pointer}
+.reminderToggle input{width:22px;height:22px;accent-color:#277741}
+@media(max-width:540px){
+ #dailyReminder:not([hidden]){display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;padding:8px 12px}
+ #dailyReminder .secondary{grid-row:2;grid-column:1/-1}
+ .tools #export{padding:10px 9px;font-size:14px;gap:5px}
+ .tools .search{padding:0 9px;gap:6px}
+}

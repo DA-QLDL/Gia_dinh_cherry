@@ -1,5 +1,5 @@
-const CACHE="gia-dinh-cherry-shell-v3";
-const SHELL=["/","/manifest.webmanifest","/icon.svg","/app/logo.svg","/app/icon-192.png","/app/icon-512.png","/app/garden.webp","/app/nunito-400.woff","/app/nunito-700.woff","/app/style.css","/app/ui.js","/app/icons.js"];
+const CACHE="gia-dinh-cherry-shell-v4";
+const SHELL=["/","/manifest.webmanifest","/icon.svg","/app/logo.svg","/app/icon-192.png","/app/icon-512.png","/app/garden.webp","/app/nunito-400.woff","/app/nunito-700.woff","/app/style.css","/app/ui.js","/app/excel.js","/app/xlsx-template.js","/app/icons.js"];
 self.addEventListener("install",event=>{
  event.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));
 });

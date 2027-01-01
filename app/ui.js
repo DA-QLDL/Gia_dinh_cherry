@@ -1,4 +1,5 @@
 import {icon as I} from './icons.js';
+import {makeXlsx} from './excel.js';
 const $=id=>document.getElementById(id);
 const root=$("app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -65,8 +66,11 @@ async function run(id,action){
 async function check(request){const {data,error}=await request;if(error)throw error;return data}
 export async function start(client){
  db=client;
+ window.setInterval?.(refreshReminder,15000);
+ document.addEventListener?.("visibilitychange",()=>{if(!document.hidden)refreshReminder()});
+ window.addEventListener?.("storage",()=>refreshReminder());
  db.auth.onAuthStateChange((event,s)=>{
-  if(event==="SIGNED_OUT"){session=null;family=null;tx=[];wallets=[];budgets=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
+  if(event==="SIGNED_OUT"){session=null;family=null;avatars=[];tx=[];wallets=[];budgets=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
   else if(event==="PASSWORD_RECOVERY"){session=s;authScreen="recover";authView()}
   else if(s&&event==="SIGNED_IN"&&session?.user.id!==s.user.id){session=s;setTimeout(load,0)}
  });
@@ -101,10 +105,11 @@ async function load(){
    check(db.from("wallets").select("*").eq("family_id",f.id)),
    check(db.from("categories").select("*").or("is_default.eq.true,family_id.eq."+f.id)),
    historyFor(f.id),
-   check(db.from("budgets").select("*").eq("family_id",f.id))
+   check(db.from("budgets").select("*").eq("family_id",f.id)),
+   check(db.from("cherry_avatars").select("kind,subject_id,photo").eq("family_id",f.id)).catch(()=>null)
   ]);
   if(session?.user.id!==user)return;
-  family=f;[members,wallets,cats,tx,budgets]=results;
+  family=f;[members,wallets,cats,tx,budgets,avatars]=results;
   appView();
  }catch(e){
   if(session?.user.id!==user)return;
@@ -161,6 +166,114 @@ function setupView(){
 const navButton=([key,label,icon])=>`<button class="nav ${tab===key||key==="family"&&names[tab]?"active":""}" data-tab="${key}">${I(icon)}${label}</button>`;
 const quick=([key,label,icon,col,hint],details=false)=>`<button data-tab="${key}" class="quick">${glyph(icon,col)}<b>${label}</b>${details?"<small>"+hint+"</small>":""}</button>`;
 const panel=(title,body,link="")=>`<section class="panel"><div class="bar"><h3>${title}</h3>${link?`<button class="link" data-tab="${link}">Xem tất cả ${I("ChevronRight",15)}</button>`:""}</div>${body}</section>`;
+let avatars=[];
+const validPhoto=p=>typeof p==="string"&&p.length<=132000&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(p);
+function picture(kind,id){
+ const p=avatars?.find(a=>a.kind===kind&&a.subject_id===id)?.photo;
+ return validPhoto(p)?p:"";
+}
+const photoTag=p=>p?'<img class="profileImg" alt="" src="'+p+'">':"";
+function avatar(kind,cls){
+ const person=kind==="person",img=photoTag(picture(kind,person?session.user.id:family.id));
+ if(!person&&!owner())return '<div class="'+cls+'">'+img+'</div>';
+ const label=person?"Đổi ảnh cá nhân":"Đổi ảnh gia đình";
+ return '<button type="button" class="'+cls+' editPhoto" data-photo="'+kind+'" aria-label="'+label+'" title="'+label+'">'+(img||(person?I("CircleUserRound",24):""))+'</button>';
+}
+async function resizeAvatar(file){
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>10*1024*1024)
+  throw Error("Chọn ảnh JPG, PNG hoặc WebP không quá 10 MB.");
+ const url=URL.createObjectURL(file),image=new Image();
+ try{
+  image.src=url;await image.decode();
+  const width=image.naturalWidth,height=image.naturalHeight,side=Math.min(width,height);
+  if(!side||width*height>48000000)throw Error("Ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn.");
+  const canvas=document.createElement("canvas");canvas.width=canvas.height=320;
+  const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,320,320);
+  ctx.drawImage(image,(width-side)/2,(height-side)/2,side,side,0,0,320,320);
+  for(const quality of [.88,.72,.55]){
+   const p=canvas.toDataURL("image/jpeg",quality);
+   if(validPhoto(p))return p;
+  }
+  throw Error("Không thể thu nhỏ ảnh. Vui lòng chọn ảnh khác.");
+ }finally{URL.revokeObjectURL(url)}
+}
+async function setAvatar(kind,photo){
+ if(!session||!family||!["person","family"].includes(kind)||(kind==="family"&&!owner()))throw Error("Bạn không có quyền đổi ảnh này.");
+ const id=kind==="family"?family.id:session.user.id,uid=session.user.id;
+ const key={family_id:family.id,kind,subject_id:id};
+ const table=db.from("cherry_avatars");
+ const match=q=>q.eq("family_id",key.family_id).eq("kind",kind).eq("subject_id",id);
+ if(photo&&!validPhoto(photo))throw Error("Ảnh không hợp lệ.");
+ if(photo){
+  const updated=await check(match(table.update({photo})).select("subject_id"));
+  if(!updated.length)await check(db.from("cherry_avatars").insert({...key,photo}));
+ }else await check(match(table.delete()));
+ if(session?.user.id!==uid||family?.id!==key.family_id)return;
+ avatars=(avatars||[]).filter(a=>a.kind!==kind||a.subject_id!==id);
+ if(photo)avatars.push({...key,photo});
+ appView();
+}
+function photoEditor(body,kind){
+ const person=kind==="person",current=picture(kind,person?session.user.id:family.id);
+ body.innerHTML=`<div id="photoPreview" class="familyPhoto">${photoTag(current)}</div>
+ <p>${person?"Thành viên trong gia đình có thể xem ảnh của bạn.":"Ảnh này hiển thị cho cả gia đình."}</p>
+ ${field("Chọn ảnh JPG, PNG hoặc WebP (tối đa 10 MB)",'<input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp">')}
+ ${btn("Lưu ảnh","Check","savePhoto")}${current?btn("Dùng ảnh mặc định","RefreshCw","resetPhoto","plain"):""}`;
+ const input=$("photoFile"),save=$("savePhoto"),reset=$("resetPhoto");
+ let selected="",pending=false;
+ save.disabled=true;
+ input.onchange=async()=>{
+  const file=input.files[0];if(!file)return;
+  save.disabled=input.disabled=true;if(reset)reset.disabled=true;
+  selected="";msg("Đang xử lý ảnh…");
+  try{selected=await resizeAvatar(file);$("photoPreview").innerHTML=photoTag(selected);msg("Ảnh xem trước đã được cắt vuông từ giữa.");save.disabled=false}
+  catch(e){$("photoPreview").innerHTML=photoTag(current);msg(e.name==="Error"?e.message:"Không đọc được ảnh. Vui lòng chọn ảnh khác.",true)}
+  finally{input.disabled=false;if(reset)reset.disabled=false;input.value=""}
+ };
+ const submit=(id,p)=>run(id,async()=>{
+  if(pending)return;
+  pending=input.disabled=true;save.disabled=true;if(reset)reset.disabled=true;
+  try{await setAvatar(kind,p)}catch{throw Error("Chưa lưu được ảnh. Kiểm tra kết nối hoặc tải lại ứng dụng.")}
+  finally{pending=input.disabled=false;save.disabled=!selected;if(reset)reset.disabled=false}
+ });
+ save.onclick=()=>submit("savePhoto",selected);
+ if(reset)reset.onclick=()=>submit("resetPhoto","");
+}
+
+// Per-account, on this device. ChatGPT reminders are independent.
+const reminderKey=()=>"cherry:daily:"+session.user.id;
+let fallbackPref={};
+function reminderPref(){
+ try{return localStorage.getItem(reminderKey())||fallbackPref[reminderKey()]}catch{return fallbackPref[reminderKey()]}
+}
+function setReminder(value){
+ fallbackPref[reminderKey()]=value;
+ try{localStorage.setItem(reminderKey(),value)}catch{}
+ refreshReminder();
+}
+function refreshReminder(now=new Date()){
+ const bar=$("dailyReminder");if(!bar||!session||!family)return;
+
+ const date=now.toLocaleDateString("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"});
+ const hour=Number(now.toLocaleString("en-GB",{timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",hourCycle:"h23"}));
+ const pref=reminderPref();
+ bar.hidden=hour<21||pref==="off"||pref===date;
+}
+function attachReminder(){
+ const bar=$("dailyReminder");
+ bar.innerHTML=I("BellRing",20)+'<b>Đã đến giờ nhập chi tiêu hôm nay.</b>'+btn("Nhập chi tiêu","Plus","dailyEntry","secondary")+'<button id="dailyClose" class="round" aria-label="Bỏ qua hôm nay" title="Bỏ qua hôm nay">'+I("X",17)+'</button>';
+ $("dailyClose").onclick=()=>setReminder(today());
+ $("dailyEntry").onclick=()=>openModal("tx");
+ refreshReminder();
+}
+function reminderSettings(body){
+ const enabled=reminderPref()!=="off";
+ body.innerHTML='<p>Nhắc nhập chi tiêu hằng ngày từ 21:00 đến hết ngày, theo giờ Việt Nam, khi mở Cherry trên thiết bị này.</p>'+
+ '<label class="reminderToggle"><input type="checkbox" id="enableReminder" '+(enabled?"checked":"")+'> Nhắc trong ứng dụng</label>'+
+ '<small>Cài đặt này không thay đổi lời nhắc riêng trên ChatGPT.</small>';
+ $("enableReminder").onchange=e=>setReminder(e.target.checked?"on":"off");
+}
+
 function appView(){
  const vw=visibleWallets(),vt=visibleTx(),mt=vt.filter(t=>t.occurred_on?.startsWith(month));
  const inc=sum(mt,"income"),out=sum(mt,"expense"),bal=vw.reduce((s,w)=>s+Number(w.opening_balance||0),0)+sum(vt,"income")-sum(vt,"expense");
@@ -170,13 +283,14 @@ function appView(){
  const picker=`<label class="picker">${I("CalendarDays",17)}<span>${isReport&&period==="year"?"Năm "+month.slice(0,4):isReport&&period==="quarter"?"Quý "+Math.ceil(Number(month.slice(5))/3)+"/"+month.slice(0,4):periodText(month)}</span>${I("ChevronDown",16)}<input type="month" id="month" value="${month}" aria-label="Chọn tháng"></label>`;
  const bookSwitch=`<div class="segments books"><button data-scope="family" class="${scope==="family"?"on":""}">Sổ chung</button><button data-scope="personal" class="${scope==="personal"?"on":""}">Sổ riêng</button></div>`;
  const now=month===today().slice(0,7)?"tháng này":month.slice(5)+"/"+month.slice(0,4);
- const greeting=`<div class="greeting"><div class="avatar"></div><div><small>${hello}</small><h1>${esc(family.name)}</h1></div><button class="round" id="bell" aria-label="Thông báo ngân sách">${I("Bell",20)}</button></div>`;
+ const greeting=`<div class="greeting">${avatar("family","avatar")}<div><small>${hello}</small><h1>${esc(family.name)}</h1></div><button class="round" id="bell" aria-label="Thông báo ngân sách">${I("Bell",20)}</button></div>`;
  root.innerHTML=`<div class="shell"><aside>${brand()}<div class="sideNav">${nav.slice(0,6).map(navButton).join("")}</div>
- <div class="account"><div>${I("CircleUserRound",24)}<b>${esc(displayName())}</b></div>${btn("Đăng xuất","LogOut","logout","signout")}</div></aside>
+ <div class="account"><div>${avatar("person","accountPhoto")}<b>${esc(displayName())}</b></div>${btn("Đăng xuất","LogOut","logout","signout")}</div></aside>
  <main class="main ${home?"home":""}"><header>${home?greeting:`<div class="pageHeading"><button class="back" id="back" aria-label="Quay lại">${I("ArrowLeft")}</button><h1>${title}</h1></div>`}
  <div class="controls">${names[tab]?"":bookSwitch}${home||["transactions","budgets","reports"].includes(tab)?picker:""}${!names[tab]?btn("Thêm giao dịch","Plus","addTx"):""}</div></header>
- <div id="page"></div></main>
+ <section id="dailyReminder" hidden role="status"></section><div id="page"></div></main>
  <nav class="bottom">${nav.slice(0,2).map(navButton).join("")}<button class="fab" id="mobileAdd" aria-label="Thêm giao dịch">${I("Plus",29)}</button>${nav.slice(4,6).map(navButton).join("")}</nav></div>`;
+ attachReminder();
  const page=$("page");
  const add=()=>openModal("tx");
  if($("addTx"))$("addTx").onclick=add;
@@ -198,9 +312,10 @@ function appView(){
  else if(isReport)report(vt);
  else if(tab==="family"){
   page.innerHTML=`<div class="functionGrid">${[...nav.slice(1,5),["family","Sổ chung","BookOpen","green","Chi tiêu gia đình"],["personal","Sổ riêng","BookLock","violet","Chi tiêu cá nhân"],...nav.slice(6)].map(n=>quick(n,true)).join("")}</div>
-  <div class="box accountbar"><div class="avatar"></div><div><b>${esc(family.name)}</b><small>${members.length} thành viên</small></div>${btn("Đăng xuất","LogOut","logoutMore","signout")}</div>`;
+  <div class="box accountbar">${avatar("family","avatar")}<div><b>${esc(family.name)}</b><small>${members.length} thành viên</small></div>${btn("Đăng xuất","LogOut","logoutMore","signout")}</div>`;
   $("logoutMore").onclick=logout;
  }else if(tab==="members"||tab==="settings")familyPage();
+ root.querySelectorAll("[data-photo]").forEach(b=>b.onclick=()=>openModal("photo",b.dataset.photo));
  root.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{
   const target=b.dataset.tab;
   if(b.classList.contains("quick")&&["family","personal"].includes(target)){scope=target;go("overview")}else go(target);
@@ -211,7 +326,7 @@ function transactions(mt,inc,out){
  const page=$("page");let filter="all";
  page.innerHTML=sums(inc,out)+`<div class="tools"><div class="segments">${["Tất cả","Thu","Chi"].map((v,i)=>`<button class="${i?"":"on"}" data-filter="${["all","income","expense"][i]}">${v}</button>`).join("")}</div>
  <div class="search">${I("Search",19)}<input id="query" type="search" aria-label="Tìm giao dịch" placeholder="Tìm giao dịch"></div>
- ${btn("CSV","Download","export","secondary")}</div><section class="panel"><div class="bar"><h3>${periodText(month)}</h3><small id="count"></small></div><div id="list"></div></section>`;
+ ${btn("Excel (.xlsx)","Download","export","secondary")}</div><div id="exportError" role="status"></div><section class="panel"><div class="bar"><h3>${periodText(month)}</h3><small id="count"></small></div><div id="list"></div></section>`;
  let list=[];
  const refresh=()=>{
   const text=$("query").value.trim().toLowerCase();
@@ -223,9 +338,13 @@ function transactions(mt,inc,out){
  const filters=page.querySelectorAll("[data-filter]");
  filters.forEach(b=>b.onclick=()=>{filter=b.dataset.filter;filters.forEach(i=>i.classList.toggle("on",i===b));refresh()});
  $("export").onclick=()=>{
-  const rows=[["Ngày","Loại","Danh mục","Số tiền","Ghi chú"],...list.map(t=>[t.occurred_on,t.kind==="income"?"Thu":"Chi",catName(t.category_id),t.amount,t.note||""])];
-  const csv=rows.map(r=>r.map(v=>{const s=String(v);return '"'+(/^[\s]*[=+@-]/.test(s)&&typeof v==="string"?"'":"")+s.replaceAll('"','""')+'"'}).join(",")).join("\r\n");
-  const a=document.createElement("a");a.download="gia-dinh-cherry-"+month+".csv";a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  try{
+   const names=new Map(visibleWallets().map(w=>[w.id,w.name])),personal=scope==="personal";
+   const rows=list.map(t=>({...t,category:catName(t.category_id),wallet:names.get(t.wallet_id)||""}));
+   const blob=makeXlsx(rows,personal?"Sổ riêng":"Sổ chung",periodText(month));
+   const a=document.createElement("a");a.download="gia-dinh-cherry-"+(personal?"so-rieng":"so-chung")+"-"+month+".xlsx";
+   a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }catch(e){$("exportError").textContent=e.message||"Không thể tạo tệp Excel. Vui lòng thử lại."}
  };
  refresh();
 }
@@ -274,16 +393,18 @@ function report(vt){
  root.querySelectorAll("[data-month]").forEach(b=>b.onclick=()=>{month=b.dataset.month;period="month";appView()});
 }
 function familyPage(){
- const title=`<div class="familyHead"><div class="familyPhoto"></div><h2>${esc(family.name)}</h2><small>${members.length} thành viên</small></div>`;
+ const title=`<div class="familyHead">${avatar("family","familyPhoto")}<h2>${esc(family.name)}</h2><small>${members.length} thành viên</small></div>`;
  const row=(id,icon,label)=>`<button class="action" id="${id}">${I(icon)}${label}${I("ChevronRight",18)}</button>`;
  if(tab==="members"){
-  $("page").innerHTML=title+`<section class="panel memberList">${members.map((m,i)=>`<div class="member"><div class="glyph ${["green","pink","orange","blue"][i%4]}">${esc((m.display_name||"T").charAt(0).toUpperCase())}</div><div><b>${esc(m.display_name||"Thành viên")}</b><small>${m.role==="owner"?"Chủ gia đình":m.role==="admin"?"Quản trị viên":"Thành viên"}</small></div></div>`).join("")}</section>${owner()?btn("Thêm thành viên","UserPlus","invite"):""}`;
+  $("page").innerHTML=title+`<section class="panel memberList">${members.map((m,i)=>`<div class="member"><div class="glyph ${["green","pink","orange","blue"][i%4]}">${photoTag(picture("person",m.user_id))||esc((m.display_name||"T").charAt(0).toUpperCase())}</div><div><b>${esc(m.display_name||"Thành viên")}</b><small>${m.role==="owner"?"Chủ gia đình":m.role==="admin"?"Quản trị viên":"Thành viên"}</small></div></div>`).join("")}</section>${owner()?btn("Thêm thành viên","UserPlus","invite"):""}`;
   if(owner())$("invite").onclick=()=>openModal("invite");
  }else{
-  $("page").innerHTML=title+`<section class="panel actions">${row("info","House","Thông tin gia đình")}${owner()?row("invite","QrCode","Mã mời tham gia"):""}${row("members","UsersRound","Thành viên và vai trò")}${row("sync","Cloud","Đồng bộ dữ liệu")}${row("install","Smartphone","Cài đặt ứng dụng")}${row("account","UserRound","Tài khoản của tôi")}</section>`;
+  $("page").innerHTML=title+`<section class="panel actions">${row("info","House","Thông tin gia đình")}${owner()?row("familyAvatar","Pencil","Đổi ảnh gia đình"):""}${row("personalAvatar","UserRound","Đổi ảnh cá nhân")}${row("reminder","BellRing","Nhắc nhập chi tiêu lúc 21:00")}${owner()?row("invite","QrCode","Mã mời tham gia"):""}${row("members","UsersRound","Thành viên và vai trò")}${row("sync","Cloud","Đồng bộ dữ liệu")}${row("install","Smartphone","Cài đặt ứng dụng")}${row("account","UserRound","Tài khoản của tôi")}</section>`;
   if(owner())$("invite").onclick=()=>openModal("invite");
   $("members").onclick=()=>go("members");
-  for(const id of ["info","sync","install","account"])$(id).onclick=()=>openModal(id);
+  if(owner())$("familyAvatar").onclick=()=>openModal("photo","family");
+  $("personalAvatar").onclick=()=>openModal("photo","person");
+  for(const id of ["reminder","info","sync","install","account"])$(id).onclick=()=>openModal(id);
  }
 }
 function logout(){
@@ -311,7 +432,7 @@ function logout(){
 }
 const options=items=>items.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
 function openModal(type,record=null){
- const title={tx:"Thêm giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo ngân sách",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví"}[type];
+ const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",tx:"Thêm giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo ngân sách",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví"}[type];
  root.insertAdjacentHTML("beforeend",`<dialog aria-labelledby="modalTitle" id="modal"><div class="bar"><h2 id="modalTitle">${title}</h2><button class="round" id="close" aria-label="Đóng">${I("X")}</button></div><div id="modalBody"></div>${notice}</dialog>`);
  const modal=$("modal"),body=$("modalBody");
  $("close").onclick=()=>modal.close();
@@ -326,7 +447,9 @@ function openModal(type,record=null){
  const amount=(label,value="")=>field(label,'<input type="number" inputmode="numeric" id="amount" required min="1" step="1" placeholder="0" value="'+esc(value)+'">');
  const list=visibleTx().filter(t=>t.occurred_on?.startsWith(month));
  const expenseCats=cats.filter(c=>c.kind==="expense");
- if(type==="tx"){
+ if(type==="photo")photoEditor(body,record);
+ else if(type==="reminder")reminderSettings(body);
+ else if(type==="tx"){
   const vw=visibleWallets();
   body.innerHTML=`<div class="segments"><button type="button" id="expense" class="on">${I("ArrowUp",17)}Chi tiền</button><button type="button" id="income">${I("ArrowDown",17)}Thu tiền</button></div>
   ${amount("Số tiền (đ)")}${field("Danh mục",'<select id="category"></select>')}
@@ -336,6 +459,7 @@ function openModal(type,record=null){
   save("Lưu giao dịch",async()=>{
    const occurred_on=$("date").value;
    await check(db.from("transactions").insert({...scoped,wallet_id:$("wallet").value,category_id:$("category").value||null,kind,amount:Number($("amount").value),note:$("note").value,occurred_on}));
+   if(kind==="expense"&&occurred_on===today()&&reminderPref()!=="off"&&!$("dailyReminder")?.hidden)setReminder(occurred_on);
    month=occurred_on.slice(0,7);if(names[tab])tab="transactions";
   });
   const choose=k=>{kind=k;$("expense").classList.toggle("on",k==="expense");$("income").classList.toggle("on",k==="income");$("category").innerHTML='<option value="">Không phân loại</option>'+options(cats.filter(c=>c.kind===k))};
@@ -366,6 +490,8 @@ function openModal(type,record=null){
  }else if(type==="alerts"){
   const alerts=currentBudgets().map(b=>budgetStats(b,list)).filter(b=>b.pct>=80);
   body.innerHTML=`<p>${periodText(month)} · ${scope==="family"?"Sổ chung":"Sổ riêng"}</p>`+(alerts.map(b=>`<div class="member">${categoryIcon(b.name)}<div><b>${esc(b.name)}</b><small>${money(b.used)} / ${money(b.limit)}</small></div><strong class="negative">${b.pct}%</strong></div>`).join("")||empty("Chưa có hạn mức nào đạt 80%."));
+  body.insertAdjacentHTML("beforeend",btn("Nhắc nhập chi tiêu lúc 21:00","BellRing","dailySettings","secondary"));
+  $("dailySettings").onclick=()=>{modal.close();modal.remove();openModal("reminder")};
  }else if(type==="invite"){
   body.innerHTML='<p>Gửi mã cho người thân để họ tham gia sổ chung.</p>'+btn("Tạo mã mời","QrCode","makeInvite");
   $("makeInvite").onclick=()=>run("makeInvite",async()=>{
@@ -382,6 +508,9 @@ function openModal(type,record=null){
   body.innerHTML='<p>Dữ liệu được lưu trong tài khoản của bạn. Tải lại để cập nhật các thay đổi từ thành viên khác.</p>'+btn("Tải lại dữ liệu","RefreshCw","syncNow");
   $("syncNow").onclick=()=>{modal.close();load()};
  }else if(type==="info")body.innerHTML=`<h3>${esc(family.name)}</h3><p>${members.length} thành viên · ${owner()?"Chủ gia đình":"Thành viên"}</p>`;
- else if(type==="account")body.innerHTML=`<h3>${esc(displayName())}</h3><p>${esc(session.user.email)}</p>`;
+ else if(type==="account"){
+  body.innerHTML=`<div class="familyPhoto">${photoTag(picture("person",session.user.id))}</div><h3>${esc(displayName())}</h3><p>${esc(session.user.email)}</p>`+btn("Đổi ảnh cá nhân","Pencil","editProfile","secondary");
+  $("editProfile").onclick=()=>{modal.close();modal.remove();openModal("photo","person")};
+ }
  modal.showModal();
 }
