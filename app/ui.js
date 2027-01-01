@@ -428,7 +428,7 @@ function appView(){
  if(home){
   page.innerHTML=`<section class="hero"><div class="house"></div><div class="balance"><div><small>Tổng số dư</small><strong id="balance"></strong></div><button class="round" id="eye"></button></div></section>
   ${sums(inc,out,now)}
-  <div class="net"><b>Thu trừ chi trong ${now}</b><strong class="${inc>=out?"positive":"negative"}">${money(inc-out)}</strong></div>
+  <div class="net homeNet"><b>Thu trừ chi trong ${now}</b><strong class="${inc>=out?"positive":"negative"}">${money(inc-out)}</strong></div>
   
   <div class="shortcuts">${[nav[1],nav[3],nav[2],nav[4]].map(n=>quick(n)).join("")}</div>
   <div class="homeGrid">${panel("Chi tiêu theo danh mục",breakdown(mt,true),"reports")}${panel("Giao dịch gần đây",mt.slice(0,5).map(txRow).join("")||empty("Chưa có giao dịch trong tháng này."),"transactions")}</div>`;
