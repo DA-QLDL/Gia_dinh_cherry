@@ -446,7 +446,7 @@ function transactions(mt,inc,out){
  $("export").onclick=()=>{
   try{
    const names=new Map(visibleWallets().map(w=>[w.id,w.name])),personal=scope==="personal";
-   const rows=list.map(t=>({...t,category:catName(t.category_id),wallet:names.get(t.wallet_id)||"",created_by_name:creatorName(t.created_by)}));
+   const rows=list.map(t=>({...t,category:t.transfer_group_id?"Chuyển tiền nội bộ":catName(t.category_id),wallet:names.get(t.wallet_id)||"",created_by_name:creatorName(t.created_by),performed_by_name:performerName(t)}));
    const blob=makeXlsx(rows,personal?"Sổ riêng":"Sổ chung",periodText(month));
    const a=document.createElement("a");a.download="gia-dinh-cherry-"+(personal?"so-rieng":"so-chung")+"-"+month+".xlsx";
    a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
