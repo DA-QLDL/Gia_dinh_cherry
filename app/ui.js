@@ -465,18 +465,48 @@ function budgetStats(b,items){
  const limit=Number(b.limit_amount),pct=limit?Math.round(used/limit*100):0;
  return {used,limit,pct,name:b.category_id?catName(b.category_id):"Tổng chi tiêu"};
 }
+
+function budgetCarryovers(){
+ const keyFor=b=>b.category_id||"__overall";
+ const relevant=budgets.filter(b=>b.scope===scope&&(scope==="family"||b.user_id===session.user.id));
+ const keys=[...new Set(relevant.map(keyFor))];
+ const current=month+"-01",result={};
+ const monthKey=d=>String(d||"").slice(0,7);
+ const shift=(ym,delta)=>{const [y,m]=ym.split("-").map(Number),date=new Date(Date.UTC(y,m-1+delta,1));return date.toISOString().slice(0,7)};
+ for(const key of keys){
+  const rows=relevant.filter(b=>keyFor(b)===key);
+  if(!rows.length)continue;
+  const first=rows.map(b=>monthKey(b.month)).sort()[0];
+  let carry=0,ym=first;
+  while(ym<month){
+   const row=rows.find(b=>monthKey(b.month)===ym);
+   const spent=sum(visibleTx().filter(t=>t.occurred_on?.startsWith(ym)&&(key==="__overall"||t.category_id===key)),"expense");
+   carry=Math.max(0,carry+Number(row?.limit_amount||0)-spent);
+   ym=shift(ym,1);
+  }
+  if(carry>0)result[key]=carry;
+ }
+ return result;
+}
+
 function budgetPage(mt,out){
- const bs=currentBudgets(),overall=bs.find(b=>!b.category_id);
- const total=overall?Number(overall.limit_amount):bs.reduce((s,b)=>s+Number(b.limit_amount),0);
+ const bs=currentBudgets(),overall=bs.find(b=>!b.category_id),carry=budgetCarryovers();
+ const priorOverall=carry.__overall||0;
+ const categoryCarry=Object.entries(carry).filter(([key])=>key!=="__overall").reduce((s,[,v])=>s+v,0);
+ const carryTotal=overall||priorOverall?priorOverall:categoryCarry;
+ const baseTotal=overall?Number(overall.limit_amount):bs.reduce((s,b)=>s+Number(b.limit_amount),0);
+ const total=baseTotal+carryTotal;
  const pct=total?Math.round(out/total*100):0;
  const progress=Math.min(pct,100);
+ const carryNote=carryTotal?'<p class="carryNote">Bao gồm '+money(carryTotal)+' số dư ngân sách chuyển từ tháng trước.</p>':"";
  $("page").innerHTML=`<section class="panel budgetTop"><div class="ring" style="background:conic-gradient(${pct>100?"#e33f60":"#4b9b30"} ${progress}%,#dff1d4 0)"><div><small>Đã chi</small><b class="negative">${money(out)}</b><small>${total?"/ "+money(total):"Chưa đặt hạn mức"}</small>${total?"<strong>"+pct+"%</strong>":""}</div></div>
- <div><h3>${overall?"Ngân sách tháng":"Tổng hạn mức"}</h3><strong>${money(total)}</strong>${total?"<p>"+(total>=out?"Còn lại ":"Vượt mức ")+money(Math.abs(total-out))+"</p>":""}</div></section>
+ <div><h3>${overall?"Ngân sách tháng":"Tổng hạn mức"}</h3><strong>${money(total)}</strong>${total?"<p>"+(total>=out?"Còn lại ":"Vượt mức ")+money(Math.abs(total-out))+"</p>":""}${carryNote}</div></section>
+ ${carryTotal?`<section class="panel carryPanel"><b>Ngân sách dư chuyển từ tháng trước</b><strong class="positive">+${money(carryTotal)}</strong><small>Đã tự động cộng vào ngân sách tháng ${month.slice(5,7)}/${month.slice(0,4)}. Đây là hạn mức chi tiêu chuyển tiếp, không phải khoản tiền được cộng vào ví.</small></section>`:""}
  <div class="bar"><h3>Hạn mức chi tiêu</h3>${btn("Thêm","Plus","newBudget")}</div>
  <section class="panel">${bs.map((b,i)=>{
- const {name,used,limit,pct}=budgetStats(b,mt);
- return `<div class="budgetRow">${categoryIcon(name)}<div><b>${esc(name)}</b><small>${money(used)} / ${money(limit)}</small><div class="track"><i class="${pct>=100?"over":pct>=80?"near":""}" style="width:${Math.min(100,pct)}%"></i></div></div><strong class="${pct>=100?"negative":""}">${pct}%</strong><button class="round" data-edit="${i}" aria-label="Sửa ngân sách ${esc(name)}">${I("Pencil",17)}</button></div>`
- }).join("")||empty("Chưa có ngân sách cho tháng này.")}</section>`;
+  const {name,used,limit,pct}=budgetStats(b,mt),extra=carry[b.category_id||"__overall"]||0,available=limit+extra,actualPct=available?Math.round(used/available*100):0;
+  return `<div class="budgetRow">${categoryIcon(name)}<div><b>${esc(name)}</b><small>${money(used)} / ${money(available)}</small>${extra?'<small class="carryInline">Gồm '+money(extra)+' chuyển từ tháng trước</small>':""}<div class="track"><i class="${actualPct>=100?"over":actualPct>=80?"near":""}" style="width:${Math.min(100,actualPct)}%"></i></div></div><strong class="${actualPct>=100?"negative":""}">${actualPct}%</strong><button class="round" data-edit="${i}" aria-label="Sửa ngân sách ${esc(name)}">${I("Pencil",17)}</button></div>`
+ }).join("")||empty(carryTotal?"Chưa đặt hạn mức mới; số dư chuyển tiếp vẫn được giữ.":"Chưa có ngân sách cho tháng này.")}</section>`;
  $("newBudget").onclick=()=>openModal("budget");
  root.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openModal("budget",bs[Number(b.dataset.edit)]));
 }
