@@ -58,7 +58,7 @@ const titleFor=t=>nav.find(n=>n[0]===t)?.[1];
 const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",members:"Thành viên gia đình"};
 const go=t=>{tab=t;appView();window.scrollTo(0,0)};
 const creatorName=id=>members.find(m=>m.user_id===id)?.display_name||"Không xác định";
-const txRow=t=>`<div class="tx">${categoryIcon(catName(t.category_id),t.kind==="income")}<div class="txmeta"><b>${esc(t.note||catName(t.category_id))}</b><small>${esc(catName(t.category_id))} · ${esc(t.occurred_on?.split("-").reverse().join("/"))}</small><small>${t.kind==="income"?"Người thu: ":"Người chi: "}${esc(creatorName(t.created_by))}</small></div><strong class="${t.kind==="income"?"positive":"negative"}">${t.kind==="income"?"+":"−"}${money(t.amount)}</strong></div>`;
+const txRow=t=>`<div class="tx">${categoryIcon(catName(t.category_id),t.kind==="income")}<div class="txmeta"><b>${esc(t.note||catName(t.category_id))}</b><small>${esc(catName(t.category_id))} · ${esc(t.occurred_on?.split("-").reverse().join("/"))}</small><small>${t.kind==="income"?"Người thu: ":"Người chi: "}${esc(creatorName(t.created_by))}</small></div>${owner()||t.created_by===session.user.id?`<button type="button" class="txAmountLink ${t.kind==="income"?"positive":"negative"}" data-transaction-menu="${esc(t.id)}" aria-label="Quản lý giao dịch ${esc(t.note||catName(t.category_id))}">${t.kind==="income"?"+":"−"}${money(t.amount)}</button>`:`<strong class="${t.kind==="income"?"positive":"negative"}">${t.kind==="income"?"+":"−"}${money(t.amount)}</strong>`}</div>`;
 async function run(id,action){
  const button=$(id);if(button.disabled)return;
  button.disabled=true;msg("Đang xử lý…");
@@ -68,6 +68,10 @@ async function run(id,action){
 async function check(request){const {data,error}=await request;if(error)throw error;return data}
 export async function start(client){
  db=client;
+ root.addEventListener("click",e=>{
+  const link=e.target.closest?.("[data-transaction-menu]");if(!link)return;
+  const item=visibleTx().find(t=>String(t.id)===link.dataset.transactionMenu);if(item)openModal("transactionActions",item);
+ });
  if(typeof navigator!=="undefined")navigator.serviceWorker?.addEventListener("message",e=>{if(e.data?.type==="cherry-expense")openExpenseFromPush()});
  window.setInterval?.(refreshReminder,15000);
  document.addEventListener?.("visibilitychange",()=>{if(!document.hidden)refreshReminder()});
@@ -362,12 +366,8 @@ function transactions(mt,inc,out){
  const refresh=()=>{
   const text=$("query").value.trim().toLowerCase();
   list=mt.filter(t=>(filter==="all"||t.kind===filter)&&[t.note,catName(t.category_id),t.amount,money(t.amount)].join(" ").toLowerCase().includes(text));
-  $("list").innerHTML=list.map(t=>txRow(t)+(owner()||t.created_by===session.user.id?`<div class="txActions"><button type="button" class="link" data-transaction-menu="${esc(t.id)}">Sửa / Xóa</button></div>`:"")).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
+  $("list").innerHTML=list.map(txRow).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
   $("count").textContent=list.length+" giao dịch";$("export").disabled=!list.length;
-  page.querySelectorAll("[data-transaction-menu]").forEach(b=>b.onclick=()=>{
-   const item=list.find(t=>String(t.id)===b.dataset.transactionMenu);if(!item)return;
-   openModal("transactionActions",item);
-  });
  };
  $("query").oninput=refresh;
  const filters=page.querySelectorAll("[data-filter]");
