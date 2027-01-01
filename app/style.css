@@ -672,3 +672,5 @@ dialog button[hidden]{display:none}
 .appConfirmActions .danger{background:var(--rose);color:white;border:0}
 
 .financeAmountLink{appearance:none;border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;margin:0!important;font:inherit;font-weight:800;white-space:nowrap;cursor:pointer}.financeAmountLink:focus-visible{outline:2px solid #287443;outline-offset:4px;border-radius:3px}
+
+.familyInfoMembers{display:grid;gap:12px;margin-top:20px}.familyInfoMember{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line,#e5e9e5)}.familyInfoAvatar{width:44px;height:44px;flex:0 0 44px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#e8f5e5;color:#287443;font-weight:700}.familyInfoAvatar img{width:100%;height:100%;object-fit:cover}.familyInfoMember>div{display:grid;gap:3px}.familyInfoMember small{color:var(--muted,#718078)}
