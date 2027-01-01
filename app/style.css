@@ -655,3 +655,8 @@ dialog button[hidden]{display:none}
 .homeNet{width:100%;flex-wrap:nowrap;gap:7px;justify-content:space-between;min-width:0}
 .homeNet b{flex:1 1 auto;min-width:0;font-size:clamp(13px,3.8vw,17px);line-height:1.25}
 .homeNet strong{flex:0 0 auto;white-space:nowrap;font-size:clamp(16px,4.5vw,21px);line-height:1.2}
+
+.installmentActions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.installmentActions .link{font-size:13px;padding:5px 2px}
+.installmentActions .danger{color:var(--rose)}
+@media(max-width:520px){.installmentActions{gap:8px}.installmentActions .link{font-size:12px}}
