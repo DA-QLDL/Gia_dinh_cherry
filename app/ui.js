@@ -691,11 +691,11 @@ function report(vt){
  const max=Math.max(1,...months.flatMap(x=>[x.inc,x.out]));
  const chart=`<div class="chart">${months.map(x=>`<button data-month="${x.key}" title="${periodText(x.key)}: Thu ${money(x.inc)}, chi ${money(x.out)}"><div><i style="height:${x.inc/max*100}%"></i><i style="height:${x.out/max*100}%"></i></div><small>${Number(x.key.slice(5))}</small></button>`).join("")}</div>`;
  $("page").innerHTML=`<div class="segments period">${["month","quarter","year"].map((v,i)=>`<button data-period="${v}" class="${v===period?"on":""}">${["Tháng","Quý","Năm"][i]}</button>`).join("")}</div>
- ${wealthOverview(visibleWallets(),vt)}
  ${sums(income,expense)}<div class="net"><b>Thu trừ chi</b><strong>${money(income-expense)}</strong></div>
  ${panel("Thu / Chi theo thành viên",`<div class="memberReportLegend"><span>Thành viên</span><span>Thu / Chi</span></div>${memberRows||empty("Chưa có thành viên.")}`)}
  ${panel("Chi tiêu theo danh mục",breakdown(items))}
- ${panel("Thu và chi theo tháng",'<div class="chartKey"><span>Thu</span><span>Chi</span></div>'+chart)}`;
+ ${panel("Thu và chi theo tháng",'<div class="chartKey"><span>Thu</span><span>Chi</span></div>'+chart)}
+ ${wealthOverview(visibleWallets(),vt)}`;
  root.querySelectorAll("[data-period]").forEach(b=>b.onclick=()=>{period=b.dataset.period;appView()});
  root.querySelectorAll("[data-month]").forEach(b=>b.onclick=()=>{month=b.dataset.month;period="month";appView()});
 }
