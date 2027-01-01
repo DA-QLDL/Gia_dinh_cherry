@@ -25,7 +25,7 @@ const nav=[
 ];
 const glyph=(i,color)=>`<span class="glyph ${color}">${I(i,23)}</span>`;
 const categories=[
- [/chăm sóc cherry/,"Heart","pink"],[/ăn|thực phẩm|đi chợ|nhà hàng/,"Utensils","orange"],[/xăng/,"Fuel","pink"],[/đi lại|xe|giao thông/,"CarFront","blue"],
+ [/cherry/,"Heart","pink"],[/ăn|thực phẩm|đi chợ|nhà hàng/,"Utensils","orange"],[/xăng/,"Fuel","pink"],[/đi lại|xe|giao thông/,"CarFront","blue"],
  [/học|giáo dục/,"GraduationCap","violet"],[/sức khỏe|y tế|thuốc/,"HeartPulse","pink"],[/nước/,"Droplet","blue"],
  [/điện/,"Lightbulb","orange"],[/nhà|sinh hoạt/,"House","green"],[/lương|thu nhập/,"Banknote","green"],
  [/mua sắm|quần áo/,"ShoppingBag","pink"],[/quà/,"Gift","violet"]
