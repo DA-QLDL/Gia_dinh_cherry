@@ -836,9 +836,9 @@ function notificationCenter(body,modal){
  render();
 }
 function openModal(type,record=null){
- const writeTypes=["tx","editTx","transactionActions","transfer","wallet","budget","debt","debtRepay","installment","installmentEdit","installmentPay","installmentActions","bill","billPay","goal","goalEntry","asset","assetEdit","event"];
+ const writeTypes=["tx","editTx","transactionActions","transfer","wallet","budget","debt","debtRepay","installment","installmentEdit","installmentPay","installmentActions","debtActions","billActions","goalActions","assetActions","financeEdit","bill","billPay","goal","goalEntry","asset","assetEdit","event"];
  if(writeTypes.includes(type)&&!canWrite()){alert("Tài khoản của bạn chỉ có quyền xem. Hãy liên hệ chủ gia đình để thay đổi quyền.");return;}
- const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",transfer:"Chuyển tiền giữa các ví",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",installmentActions:"Quản lý khoản trả góp",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví",debt:"Thêm khoản công nợ",debtRepay:"Ghi nhận thanh toán",installment:"Thêm khoản trả góp",installmentEdit:"Sửa khoản trả góp",installmentPay:"Thanh toán kỳ trả góp",bill:"Thêm hóa đơn định kỳ",billPay:"Ghi nhận thanh toán hóa đơn",goal:"Tạo mục tiêu tiết kiệm",goalEntry:"Ghi nhận góp/rút quỹ",event:"Thêm sự kiện / công việc"}[type];
+ const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",transfer:"Chuyển tiền giữa các ví",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",installmentActions:"Quản lý khoản trả góp",debtActions:"Quản lý công nợ",billActions:"Quản lý hóa đơn",goalActions:"Quản lý mục tiêu tiết kiệm",assetActions:"Quản lý tài sản",financeEdit:"Chỉnh sửa thông tin",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví",debt:"Thêm khoản công nợ",debtRepay:"Ghi nhận thanh toán",installment:"Thêm khoản trả góp",installmentEdit:"Sửa khoản trả góp",installmentPay:"Thanh toán kỳ trả góp",bill:"Thêm hóa đơn định kỳ",billPay:"Ghi nhận thanh toán hóa đơn",goal:"Tạo mục tiêu tiết kiệm",goalEntry:"Ghi nhận góp/rút quỹ",event:"Thêm sự kiện / công việc"}[type];
  root.insertAdjacentHTML("beforeend",`<dialog aria-labelledby="modalTitle" id="modal"><div class="bar"><h2 id="modalTitle">${title}</h2><button class="round" id="close" aria-label="Đóng">${I("X")}</button></div><div id="modalBody"></div>${notice}</dialog>`);
  const modal=$("modal"),body=$("modalBody");
  $("close").onclick=()=>modal.close();
@@ -853,7 +853,34 @@ function openModal(type,record=null){
  const amount=(label,value="")=>field(label,'<input type="number" inputmode="numeric" id="amount" required min="1" step="1" placeholder="0" value="'+esc(value)+'">');
  const list=visibleTx().filter(t=>t.occurred_on?.startsWith(month));
  const expenseCats=cats.filter(c=>c.kind==="expense");
- if(type==="installmentActions"){
+ if(["debtActions","billActions","goalActions","assetActions"].includes(type)){
+  const kind=type.replace("Actions",""),label={debt:"khoản công nợ",bill:"hóa đơn",goal:"mục tiêu tiết kiệm",asset:"tài sản"}[kind];
+  body.innerHTML=`<p><b>${esc(record.person_name||record.title||record.name)}</b></p><p>${label} · <b>${money(record.remaining_amount??record.amount??record.current_amount??record.current_value)}</b></p><div class="transactionMenu"><button type="button" class="link" id="editFinanceItem">Sửa ${label}</button><button type="button" class="link danger" id="deleteFinanceItem">Xóa ${label}</button></div>`;
+  $("editFinanceItem").onclick=()=>{modal.close();modal.remove();if(kind==="asset")openModal("assetEdit",record);else openModal("financeEdit",{kind,...record})};
+  $("deleteFinanceItem").onclick=async()=>{
+   if(!await appConfirm({title:"Xóa "+label+"?",message:"Bạn có chắc muốn xóa "+label+" này? Thao tác không thể hoàn tác.",confirmText:"Xóa",danger:true}))return;
+   modal.close();modal.remove();
+   run("deleteFinanceItem",async()=>{
+    const table={debt:"debts",bill:"recurring_bills",goal:"savings_goals",asset:"family_assets"}[kind];
+    const removed=await check(db.from(table).delete().eq("id",record.id).eq("family_id",family.id).select("id"));
+    if(!removed?.length)throw Error("Không thể xóa. Máy chủ không xác nhận thay đổi.");
+    await load();msg("Đã xóa "+label+" thành công.");
+   });
+  };
+ }else if(type==="financeEdit"){
+  const r=record,kind=r.kind;
+  if(kind==="debt")body.innerHTML=field("Tên người liên quan",'<input id="editName" required maxlength="100" value="'+esc(r.person_name)+'">')+amount("Số tiền ban đầu (đ)",r.amount)+field("Ngày hẹn thanh toán",'<input type="date" id="editDate" value="'+esc(r.due_date||"")+'">')+field("Ghi chú",'<input id="editNote" maxlength="300" value="'+esc(r.note||"")+'">');
+  else if(kind==="bill")body.innerHTML=field("Tên hóa đơn",'<input id="editName" required maxlength="120" value="'+esc(r.title)+'">')+field("Nhà cung cấp",'<input id="editPayee" maxlength="120" value="'+esc(r.payee||"")+'">')+amount("Số tiền (đ)",r.amount)+field("Chu kỳ",'<select id="editFrequency"><option value="monthly">Hằng tháng</option><option value="quarterly">Hằng quý</option><option value="yearly">Hằng năm</option></select>')+field("Ngày đến hạn",'<input type="date" id="editDate" required value="'+esc(r.next_due_date)+'">')+field("Ghi chú",'<input id="editNote" maxlength="250" value="'+esc(r.note||"")+'">');
+  else if(kind==="goal")body.innerHTML=field("Tên mục tiêu",'<input id="editName" required maxlength="120" value="'+esc(r.title)+'">')+amount("Số tiền mục tiêu (đ)",r.target_amount)+field("Ngày dự kiến",'<input type="date" id="editDate" value="'+esc(r.target_date||"")+'">')+field("Ghi chú",'<input id="editNote" maxlength="250" value="'+esc(r.note||"")+'">');
+  save("Lưu thay đổi",async()=>{
+   const name=$("editName").value.trim(),a=Number($("amount").value);if(!name||a<=0)throw Error("Vui lòng kiểm tra tên và số tiền.");
+   let table,data;
+   if(kind==="debt"){table="debts";data={person_name:name,amount:a,remaining_amount:Math.max(0,a-(Number(r.amount)-Number(r.remaining_amount))),due_date:$("editDate").value||null,note:$("editNote").value.trim()}}
+   else if(kind==="bill"){table="recurring_bills";data={title:name,payee:$("editPayee").value.trim(),amount:a,frequency:$("editFrequency").value,next_due_date:$("editDate").value,note:$("editNote").value.trim()}}
+   else{table="savings_goals";data={title:name,target_amount:a,target_date:$("editDate").value||null,note:$("editNote").value.trim()}}
+   await check(db.from(table).update(data).eq("id",r.id).eq("family_id",family.id));
+  });
+ }else if(type==="installmentActions"){
   body.innerHTML=`<p><b>${esc(record.title)}</b></p><p>Khoản trả góp · ${money(remaining(record))}</p><div class="transactionMenu"><button type="button" class="link" id="editSelectedInstallment">Sửa khoản trả góp</button><button type="button" class="link danger" id="deleteSelectedInstallment">Xóa khoản trả góp</button></div>`;
   $("editSelectedInstallment").onclick=()=>{modal.close();modal.remove();openModal("installmentEdit",record)};
   $("deleteSelectedInstallment").onclick=async()=>{if(!await appConfirm({title:"Xóa khoản trả góp?",message:"Xóa khoản trả góp “"+record.title+"”? Lịch sử thanh toán của khoản này cũng sẽ bị xóa. Thao tác không thể hoàn tác.",confirmText:"Xóa khoản",danger:true}))return;modal.close();modal.remove();run("deleteInstallment_"+record.id,async()=>{const removed=await check(db.from("installment_plans").delete().eq("id",record.id).eq("family_id",family.id).select("id"));if(!removed?.length)throw Error("Không thể xóa khoản trả góp. Hãy kiểm tra quyền quản trị.");await load()})};
