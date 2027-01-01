@@ -513,8 +513,8 @@ function walletPage(vw,vt){
  const amounts=vw.map(w=>{const items=vt.filter(t=>t.wallet_id===w.id);return Number(w.opening_balance||0)+sum(items,"income",true)-sum(items,"expense",true)});
  $("page").innerHTML=`<div class="bar walletActions"><h3>Tổng số dư: ${money(amounts.reduce((a,b)=>a+b,0))}</h3><div>${btn("Chuyển tiền","ArrowLeftRight","transferWallet","secondary")}${btn("Lịch sử quỹ","ChartNoAxesCombined","fundHistory","secondary")}${btn("Thêm ví","Plus","newWallet")}</div></div>
  <div class="walletList">${vw.map((w,i)=>`<button class="wallet ${["green","violet","orange","blue"][i%4]}" data-wallet="${i}">${glyph(scope==="family"?"House":"UserRound","") }<div><b>${esc(w.name)}</b><strong>${money(amounts[i])}</strong></div>${I("ChevronRight",20)}</button>`).join("")||empty("Chưa có ví trong sổ này.")}</div>`;
- $("transferWallet").disabled=vw.length<2;
- $("transferWallet").onclick=()=>openModal("transfer");
+ $("transferWallet").disabled=false;
+ $("transferWallet").onclick=async()=>{if(vw.length<2){if(await appConfirm({title:"Chưa đủ ví để chuyển tiền",message:"Chuyển tiền cần ít nhất hai ví trong cùng một sổ. Hiện tại sổ này chỉ có một ví. Bạn có muốn tạo thêm ví ngay không?",confirmText:"Thêm ví"}))openModal("wallet");return}openModal("transfer")};
  $("newWallet").onclick=()=>openModal("wallet");
  $("fundHistory").onclick=()=>{fundBalanceYear=Number(month.slice(0,4));fundBalancePage(vw,vt,fundBalanceYear)};
  root.querySelectorAll("[data-wallet]").forEach(b=>b.onclick=()=>openModal("details",vw[Number(b.dataset.wallet)]));
