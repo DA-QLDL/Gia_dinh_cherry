@@ -48,7 +48,7 @@ function breakdown(items,small=false){
  <div class="legend">${rows.map(([key,v],i)=>`<div><i style="background:${colors[i%colors.length]}"></i><span>${esc(key)}</span>${small?"":"<b>"+money(v)+"</b>"}<strong>${Math.round(v/total*100)}%</strong></div>`).join("")}</div></div>`;
 }
 let db,session=null,family=null,members=[],wallets=[],cats=[],tx=[],budgets=[],notifications=[],tab="overview",scope="family",month=today().slice(0,7),busy=false,hidden=false,period="month",authScreen="intro";
-let realtimeChannel=null,realtimeFamilyId=null,realtimeTimer=null,realtimeQueued=false,realtimePoll=null,budgetBalanceYear=null;
+let realtimeChannel=null,realtimeFamilyId=null,realtimeTimer=null,realtimeQueued=false,realtimePoll=null,fundBalanceYear=null;
 
 const catName=id=>cats.find(c=>c.id===id)?.name||"Khác";
 const visibleWallets=()=>wallets.filter(w=>w.scope===scope&&(scope==="family"||w.owner_user_id===session.user.id));
@@ -412,8 +412,8 @@ function appView(){
   const showBalance=()=>{$("balance").textContent=hidden?"••••••••":money(bal);$("eye").innerHTML=I(hidden?"EyeOff":"Eye");$("eye").setAttribute("aria-label",hidden?"Hiện số dư":"Ẩn số dư")};
   showBalance();$("eye").onclick=()=>{hidden=!hidden;showBalance()};
  }else if(tab==="transactions")transactions(mt,inc,out);
- else if(tab==="wallets")walletPage(vw,vt);
- else if(tab==="budgets"){if(budgetBalanceYear!==null)budgetBalancePage(budgetBalanceYear);else budgetPage(mt,out);}
+ else if(tab==="wallets"){if(fundBalanceYear!==null)fundBalancePage(vw,vt,fundBalanceYear);else walletPage(vw,vt);}
+ else if(tab==="budgets")budgetPage(mt,out);
  else if(isReport)report(vt);
  else if(tab==="family"){
   page.innerHTML=`<div class="functionGrid">${[...nav.slice(1,5),["family","Sổ chung","BookOpen","green","Chi tiêu gia đình"],["personal","Sổ riêng","BookLock","violet","Chi tiêu cá nhân"],...nav.slice(6)].map(n=>quick(n,true)).join("")}</div>
