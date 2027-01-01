@@ -554,6 +554,23 @@ function deleteTransaction(record){
  });
 }
 
+async function syncBudgetNotifications(items){
+ const alerts=currentBudgets().map(b=>({budget:b,stats:budgetStats(b,items)})).filter(x=>x.stats.pct>=80);
+ for(const x of alerts){
+  const pct=x.stats.pct,over=pct>=100;
+  const {error}=await db.from("cherry_notifications").upsert({
+   family_id:family.id,user_id:session.user.id,type:"budget",
+   title:over?"Đã vượt ngân sách":"Ngân sách sắp chạm hạn mức",
+   body:x.stats.name+": "+money(x.stats.used)+" / "+money(x.stats.limit)+" ("+pct+"%).",
+   target:"budgets",dedupe_key:"budget-"+month+"-"+scope+"-"+x.budget.id+"-"+(over?"100":"80")
+  },{onConflict:"user_id,dedupe_key",ignoreDuplicates:true});
+  if(error)throw error;
+ }
+ if(alerts.length){
+  notifications=await check(db.from("cherry_notifications").select("*").eq("family_id",family.id).eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(100));
+  updateBellCount();
+ }
+}
 function notificationCenter(body,modal){
  let filter="all";
  const render=()=>{
@@ -658,6 +675,7 @@ function openModal(type,record=null){
   body.innerHTML=`<h3>${esc(record.name)}</h3>${sums(sum(items,"income"),sum(items,"expense"))}<h3>Giao dịch gần đây</h3>${items.slice(0,10).map(txRow).join("")||empty("Chưa có giao dịch.")}`;
  }else if(type==="alerts"){
   notificationCenter(body,modal);
+  syncBudgetNotifications(list).then(()=>{if(modal.open)notificationCenter(body,modal)}).catch(e=>console.warn("Không đồng bộ được thông báo ngân sách:",e));
  }else if(type==="invite"){
   body.innerHTML='<p>Gửi mã cho người thân để họ tham gia sổ chung.</p>'+btn("Tạo mã mời","QrCode","makeInvite");
   $("makeInvite").onclick=()=>run("makeInvite",async()=>{
