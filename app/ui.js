@@ -22,7 +22,8 @@ const nav=[
  ["family","Khác","Menu","green",""],
  ["members","Thành viên","UsersRound","blue","Quản lý gia đình"],
  ["settings","Cài đặt","Settings","pink","Gia đình và ứng dụng"],
- ["debts","Công nợ","HandCoins","orange","Khoản phải thu và phải trả"]
+ ["debts","Công nợ","HandCoins","orange","Khoản phải thu và phải trả"],
+ ["installments","Trả góp","CreditCard","violet","Theo dõi các kỳ thanh toán"]
 ];
 const glyph=(i,color)=>`<span class="glyph ${color}">${I(i,23)}</span>`;
 const categories=[
@@ -48,7 +49,7 @@ function breakdown(items,small=false){
  return `<div class="breakdown"><div class="ring" style="background:conic-gradient(${stops})"><div><small>Tổng chi</small><b>${money(total)}</b></div></div>
  <div class="legend">${rows.map(([key,v],i)=>`<div><i style="background:${colors[i%colors.length]}"></i><span>${esc(key)}</span>${small?"":"<b>"+money(v)+"</b>"}<strong>${Math.round(v/total*100)}%</strong></div>`).join("")}</div></div>`;
 }
-let db,session=null,family=null,members=[],wallets=[],cats=[],tx=[],budgets=[],debts=[],debtPayments=[],notifications=[],tab="overview",scope="family",month=today().slice(0,7),busy=false,hidden=false,period="month",authScreen="intro";
+let db,session=null,family=null,members=[],wallets=[],cats=[],tx=[],budgets=[],debts=[],debtPayments=[],installments=[],installmentPayments=[],notifications=[],tab="overview",scope="family",month=today().slice(0,7),busy=false,hidden=false,period="month",authScreen="intro";
 let realtimeChannel=null,realtimeFamilyId=null,realtimeTimer=null,realtimeQueued=false,realtimePoll=null,fundBalanceYear=null;
 
 const catName=id=>cats.find(c=>c.id===id)?.name||"Khác";
@@ -59,7 +60,7 @@ const currentBudgets=()=>budgets.filter(b=>b.scope===scope&&b.month===month+"-01
 const owner=()=>family.owner_id===session.user.id;
 const displayName=()=>session.user.user_metadata?.display_name||session.user.email?.split("@")[0]||"Bạn";
 const titleFor=t=>nav.find(n=>n[0]===t)?.[1];
-const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",members:"Thành viên gia đình",debts:"Công nợ"};
+const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",members:"Thành viên gia đình",debts:"Công nợ",installments:"Trả góp"};
 const go=t=>{tab=t;appView();window.scrollTo(0,0)};
 const creatorName=id=>members.find(m=>m.user_id===id)?.display_name||"Không xác định";
 const performerName=t=>members.find(m=>m.user_id===(t.performed_by_user_id||t.created_by))?.display_name||"Không xác định";
@@ -87,7 +88,7 @@ export async function start(client){
  document.addEventListener?.("visibilitychange",()=>{if(!document.hidden)refreshReminder()});
  window.addEventListener?.("storage",()=>refreshReminder());
  db.auth.onAuthStateChange((event,s)=>{
-  if(event==="SIGNED_OUT"){stopRealtime();session=null;family=null;avatars=[];tx=[];wallets=[];budgets=[];debts=[];debtPayments=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
+  if(event==="SIGNED_OUT"){stopRealtime();session=null;family=null;avatars=[];tx=[];wallets=[];budgets=[];debts=[];debtPayments=[];installments=[];installmentPayments=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
   else if(event==="PASSWORD_RECOVERY"){session=s;authScreen="recover";authView()}
   else if(s&&event==="SIGNED_IN"&&session?.user.id!==s.user.id){session=s;setTimeout(load,0)}
  });
@@ -128,7 +129,7 @@ function ensureRealtime(familyId){
  if(realtimeChannel&&realtimeFamilyId===familyId)return;
  stopRealtime();realtimeFamilyId=familyId;
  const channel=db.channel("family-sync:"+familyId);
- const tables=["transactions","budgets","wallets","categories","cherry_avatars","debts","family_members","family_invites","cherry_notifications","debt_payments"];
+ const tables=["transactions","budgets","wallets","categories","cherry_avatars","debts","family_members","family_invites","cherry_notifications","debt_payments","installment_plans","installment_payments"];
  for(const table of tables){
   for(const event of ["INSERT","UPDATE"]){
    channel.on("postgres_changes",{event,schema:"public",table,filter:"family_id=eq."+familyId},()=>scheduleLiveRefresh(250));
@@ -159,11 +160,13 @@ async function load(){
    check(db.from("budgets").select("*").eq("family_id",f.id)),
     check(db.from("debts").select("*").eq("family_id",f.id)),
     check(db.from("debt_payments").select("*").eq("family_id",f.id)),
+    check(db.from("installment_plans").select("*").eq("family_id",f.id)),
+    check(db.from("installment_payments").select("*").eq("family_id",f.id)),
    check(db.from("cherry_avatars").select("kind,subject_id,photo").eq("family_id",f.id)).catch(()=>null),
    check(db.from("cherry_notifications").select("*").eq("family_id",f.id).eq("user_id",user).order("created_at",{ascending:false}).limit(100))
   ]);
   if(session?.user.id!==user)return;
-  family=f;[members,wallets,cats,tx,budgets,debts,debtPayments,avatars,notifications]=results;
+  family=f;[members,wallets,cats,tx,budgets,debts,debtPayments,installments,installmentPayments,avatars,notifications]=results;
   ensureRealtime(f.id);
   appView();processPushLink();
  }catch(e){
@@ -421,6 +424,7 @@ function appView(){
  else if(tab==="wallets"){if(fundBalanceYear!==null)fundBalancePage(vw,vt,fundBalanceYear);else walletPage(vw,vt);}
  else if(tab==="budgets")budgetPage(mt,out);
   else if(tab==="debts")debtPage();
+  else if(tab==="installments")installmentPage();
  else if(isReport)report(vt);
  else if(tab==="family"){
   page.innerHTML=`<div class="functionGrid">${[...nav.slice(1,5),["family","Sổ chung","BookOpen","green","Chi tiêu gia đình"],["personal","Sổ riêng","BookLock","violet","Chi tiêu cá nhân"],...nav.slice(6)].map(n=>quick(n,true)).join("")}</div>
@@ -481,6 +485,16 @@ function debtPage(){
   <section class="panel">${rows.length?rows.sort((a,b)=>(a.due_date||"9999").localeCompare(b.due_date||"9999")).map(d=>`<div class="debtRow"><div class="debtHead"><div><b>${esc(d.person_name)}</b><small>${d.direction==="lent"?"Cho vay · phải thu":"Đi vay · phải trả"} · Hạn: ${fmtDate(d.due_date)}</small></div><b class="${d.direction==="lent"?"positive":"negative"}">${money(d.remaining_amount)}</b></div><small>Ban đầu: ${money(d.amount)}${d.note?" · "+esc(d.note):""}</small><div class="debtActions"><span class="debtStatus ${d.status==="settled"?"settled":""}">${d.status==="settled"?"Đã tất toán":"Đang mở"}</span>${d.status!=="settled"?`<button class="link" data-repay="${esc(d.id)}">Ghi nhận trả nợ</button>`:""}</div></div>`).join(""):empty("Chưa có khoản công nợ trong sổ này.")}</section>`;
   $("newDebt").onclick=()=>openModal("debt");
   root.querySelectorAll("[data-repay]").forEach(b=>b.onclick=()=>openModal("debtRepay",rows.find(d=>d.id===b.dataset.repay)));
+}
+function installmentPage(){
+ const rows=installments.filter(p=>p.scope===scope&&(scope==="family"||p.user_id===session.user.id));
+ const open=rows.filter(p=>p.status==="open");
+ const remaining= p=>Number(p.monthly_amount)*(Number(p.total_installments)-Number(p.paid_installments));
+ const total=open.reduce((n,p)=>n+remaining(p),0);
+ const fmt=d=>d?d.split("-").reverse().join("/"):"Chưa đặt";
+ $("page").innerHTML=`<div class="debtSummary"><article><small>Khoản trả góp đang mở</small><b>${open.length} khoản</b></article><article><small>Tổng tiền các kỳ còn lại</small><b class="negative">${money(total)}</b></article></div><div class="bar"><h3>Danh sách trả góp</h3>${btn("Thêm khoản","Plus","newInstallment")}</div><section class="panel">${rows.length?rows.sort((a,b)=>(a.next_due_date||"9999").localeCompare(b.next_due_date||"9999")).map(p=>{const left=Number(p.total_installments)-Number(p.paid_installments);const due=p.next_due_date&&p.next_due_date<today()&&p.status==="open";return `<div class="debtRow"><div class="debtHead"><div><b>${esc(p.title)}</b><small>${esc(p.provider||"")}${p.provider?" · ":""}Kỳ ${p.paid_installments}/${p.total_installments}</small></div><b class="negative">${money(remaining(p))}</b></div><small>Mỗi kỳ: ${money(p.monthly_amount)} · Kỳ tiếp: ${fmt(p.next_due_date)}</small><div class="debtActions"><span class="debtStatus ${p.status==="settled"?"settled":due?"overdue":""}">${p.status==="settled"?"Đã tất toán":due?"Quá hạn":"Còn "+left+" kỳ"}</span>${p.status==="open"?`<button class="link" data-installpay="${esc(p.id)}">Ghi nhận thanh toán</button>`:""}</div></div>`}).join(""):empty("Chưa có khoản trả góp nào.")}</section>`;
+ $("newInstallment").onclick=()=>openModal("installment");
+ root.querySelectorAll("[data-installpay]").forEach(b=>b.onclick=()=>openModal("installmentPay",rows.find(p=>p.id===b.dataset.installpay)));
 }
 function budgetStats(b,items){
  const used=sum(items.filter(t=>!b.category_id||t.category_id===b.category_id),"expense");
@@ -679,7 +693,7 @@ function notificationCenter(body,modal){
  render();
 }
 function openModal(type,record=null){
- const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",transfer:"Chuyển tiền giữa các ví",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví",debt:"Thêm khoản công nợ",debtRepay:"Ghi nhận thanh toán"}[type];
+ const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",transfer:"Chuyển tiền giữa các ví",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví",debt:"Thêm khoản công nợ",debtRepay:"Ghi nhận thanh toán",installment:"Thêm khoản trả góp",installmentPay:"Thanh toán kỳ trả góp"}[type];
  root.insertAdjacentHTML("beforeend",`<dialog aria-labelledby="modalTitle" id="modal"><div class="bar"><h2 id="modalTitle">${title}</h2><button class="round" id="close" aria-label="Đóng">${I("X")}</button></div><div id="modalBody"></div>${notice}</dialog>`);
  const modal=$("modal"),body=$("modalBody");
  $("close").onclick=()=>modal.close();
@@ -790,7 +804,30 @@ function openModal(type,record=null){
     if(!Number.isFinite(paid)||paid<=0||paid>Number(record.remaining_amount))throw Error("Số tiền thanh toán phải lớn hơn 0 và không vượt số còn lại.");
     await check(db.rpc("record_debt_payment",{p_family_id:family.id,p_debt_id:record.id,p_amount:paid,p_paid_on:$("paidDate").value,p_note:$("paymentNote").value.trim()}));
    });
-    }else if(type==="details"){
+    }else if(type==="installment"){
+   body.innerHTML=field("Tên khoản trả góp",'<input id="planTitle" required maxlength="120" placeholder="Ví dụ: Trả góp xe máy">')+
+    field("Đơn vị / nơi mua",'<input id="provider" maxlength="120" placeholder="Tên cửa hàng hoặc ngân hàng (không bắt buộc)">')+
+    amount("Số tiền mỗi kỳ (đ)")+
+    field("Tổng số kỳ",'<input id="totalInstallments" type="number" min="1" step="1" required value="12">')+
+    field("Ngày bắt đầu / kỳ đầu tiên",'<input id="startDate" type="date" required value="'+today()+'">')+
+    field("Ngày đến hạn kỳ tiếp theo",'<input id="nextDueDate" type="date" required value="'+today()+'">')+
+    field("Ghi chú",'<input id="planNote" maxlength="250">');
+   save("Lưu khoản trả góp",async()=>{
+    const n=$("planTitle").value.trim(),amt=Number($("amount").value),count=Number($("totalInstallments").value);
+    if(!n||amt<=0||!Number.isInteger(count)||count<1)throw Error("Vui lòng kiểm tra tên khoản, số tiền và tổng số kỳ.");
+    await check(db.from("installment_plans").insert({...scoped,title:n,provider:$("provider").value.trim(),principal_amount:amt*count,monthly_amount:amt,total_installments:count,paid_installments:0,start_date:$("startDate").value,next_due_date:$("nextDueDate").value,note:$("planNote").value.trim(),status:"open"}));
+   });
+  }else if(type==="installmentPay"){
+   const plan=record,paid=Number(plan.paid_installments),total=Number(plan.total_installments);
+   body.innerHTML=`<p><b>${esc(plan.title)}</b></p><p>Đã thanh toán ${paid}/${total} kỳ · Còn ${total-paid} kỳ</p><p>Mỗi kỳ: <b>${money(plan.monthly_amount)}</b></p>`+
+    amount("Số tiền thanh toán",plan.monthly_amount)+field("Ngày thanh toán",'<input id="paidDate" type="date" required value="'+today()+'">')+
+    field("Ghi chú",'<input id="paidNote" maxlength="200" placeholder="Ghi chú (không bắt buộc)">');
+   save("Lưu thanh toán",async()=>{
+    const a=Number($("amount").value),monthly=Number(plan.monthly_amount);
+    if(a<=0||a%monthly!==0||a>monthly*(total-paid))throw Error("Số tiền cần là bội số nguyên của tiền mỗi kỳ và không vượt số kỳ còn lại.");
+    await check(db.rpc("record_installment_payment",{p_family_id:family.id,p_plan_id:plan.id,p_amount:a,p_paid_on:$("paidDate").value,p_note:$("paidNote").value.trim()}));
+   });
+  }else if(type==="details"){
   const items=visibleTx().filter(t=>t.wallet_id===record.id);
   body.innerHTML=`<h3>${esc(record.name)}</h3>${sums(sum(items,"income",true),sum(items,"expense",true))}<h3>Giao dịch gần đây</h3>${items.slice(0,10).map(txRow).join("")||empty("Chưa có giao dịch.")}`;
  }else if(type==="alerts"){
