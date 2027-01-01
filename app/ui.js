@@ -91,7 +91,7 @@ async function historyFor(familyId){
  const all=[],seen=new Set();
  for(;;){
   const page=await check(db.from("transactions").select("*").eq("family_id",familyId)
-   .order("occurred_on",{ascending:false}).order("id",{ascending:false}).range(all.length,all.length+499));
+   .order("created_at",{ascending:false,nullsFirst:false}).order("occurred_on",{ascending:false}).order("id",{ascending:false}).range(all.length,all.length+499));
   if(!page.length)return all;
   for(const item of page){
    if(seen.has(item.id))throw Error("Dữ liệu vừa thay đổi. Vui lòng tải lại.");
