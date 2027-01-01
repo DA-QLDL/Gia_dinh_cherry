@@ -371,6 +371,7 @@ function reminderSettings(body){
  btn("Bật thông báo","BellRing","enablePush")+btn("Gửi thử","Bell","tryPush","secondary")+
  btn("Tắt thông báo","X","stopPush","plain")+
  '<label class="reminderToggle"><input type="checkbox" id="enableReminder" '+(enabled?"checked":"")+'> Hiện lời nhắc khi mở Cherry</label>'+
+ '<section class="pushSoundHelp"><b>Âm thanh chuông lúc 21:00</b><p>Cherry sử dụng âm thanh thông báo mặc định của điện thoại. Để bật hoặc đổi tiếng chuông, vào Cài đặt Android → Ứng dụng → Chrome (hoặc trình duyệt đang dùng) → Thông báo → bật âm thanh cho thông báo của Cherry.</p><p>Nếu điện thoại có mục danh mục thông báo, hãy chọn danh mục Gia Đình Cherry và đặt kiểu thông báo có âm thanh, không chọn Im lặng.</p><small>Nút “Gửi thử” phía trên giúp kiểm tra cả thông báo và tiếng chuông. Âm thanh vẫn do Android quyết định khi ứng dụng đã đóng.</small></section>'+
  '<small>Trên iPhone, hãy thêm Cherry vào Màn hình chính rồi mở từ biểu tượng. Khi đăng xuất, thiết bị này ngừng nhận thông báo.</small>';
  $("enableReminder").onchange=e=>setReminder(e.target.checked?"on":"off");
  const status=$("pushStatus"),enable=$("enablePush"),test=$("tryPush"),stop=$("stopPush");
