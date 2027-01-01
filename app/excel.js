@@ -41,7 +41,7 @@ export function makeXlsx(list,book,month){
   if(note.length>32767)throw Error("Ghi chú quá dài để xuất Excel.");
   return '<x:row r="'+r+'" ht="'+(note.length>40?45:19)+'" customHeight="1">'+
    number("B",13,date)+cell("C",14,inc?"Thu":"Chi")+cell("D",2,t.category)+cell("E",2,t.wallet)+
-   number("F",inc?18:17,amount)+cell("G",19,note)+cell("H",19,(t.kind==="income"?"Người thu: ":"Người chi: ")+(t.created_by_name||"Không xác định"))+'</x:row>';
+   number("F",inc?18:17,amount)+cell("G",19,note)+cell("H",19,(t.kind==="income"?"Người thu: ":"Người chi: ")+((t.performed_by_name||"Không xác định")+"; ghi nhận: "+(t.created_by_name||"Không xác định")))+'</x:row>';
  }).join("");
  const sheet="xl/worksheets/sheet1.xml";
  const content=template[sheet].replace("{{book}}",()=>xml(book)).replace("{{month}}",()=>xml(month))
