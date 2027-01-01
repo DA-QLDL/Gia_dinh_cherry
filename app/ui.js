@@ -57,7 +57,8 @@ const displayName=()=>session.user.user_metadata?.display_name||session.user.ema
 const titleFor=t=>nav.find(n=>n[0]===t)?.[1];
 const names={family:"Tất cả chức năng",settings:"Cài đặt gia đình",members:"Thành viên gia đình"};
 const go=t=>{tab=t;appView();window.scrollTo(0,0)};
-const txRow=t=>`<div class="tx">${categoryIcon(catName(t.category_id),t.kind==="income")}<div class="txmeta"><b>${esc(t.note||catName(t.category_id))}</b><small>${esc(catName(t.category_id))} · ${esc(t.occurred_on?.split("-").reverse().join("/"))}</small></div><strong class="${t.kind==="income"?"positive":"negative"}">${t.kind==="income"?"+":"−"}${money(t.amount)}</strong></div>`;
+const creatorName=id=>members.find(m=>m.user_id===id)?.display_name||"Không xác định";
+const txRow=t=>`<div class="tx">${categoryIcon(catName(t.category_id),t.kind==="income")}<div class="txmeta"><b>${esc(t.note||catName(t.category_id))}</b><small>${esc(catName(t.category_id))} · ${esc(t.occurred_on?.split("-").reverse().join("/"))}</small><small>Người nhập: ${esc(creatorName(t.created_by))}</small></div><strong class="${t.kind==="income"?"positive":"negative"}">${t.kind==="income"?"+":"−"}${money(t.amount)}</strong></div>`;
 async function run(id,action){
  const button=$(id);if(button.disabled)return;
  button.disabled=true;msg("Đang xử lý…");
@@ -368,7 +369,7 @@ function transactions(mt,inc,out){
  $("export").onclick=()=>{
   try{
    const names=new Map(visibleWallets().map(w=>[w.id,w.name])),personal=scope==="personal";
-   const rows=list.map(t=>({...t,category:catName(t.category_id),wallet:names.get(t.wallet_id)||""}));
+   const rows=list.map(t=>({...t,category:catName(t.category_id),wallet:names.get(t.wallet_id)||"",created_by_name:creatorName(t.created_by)}));
    const blob=makeXlsx(rows,personal?"Sổ riêng":"Sổ chung",periodText(month));
    const a=document.createElement("a");a.download="gia-dinh-cherry-"+(personal?"so-rieng":"so-chung")+"-"+month+".xlsx";
    a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
