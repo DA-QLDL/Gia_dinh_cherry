@@ -48,6 +48,8 @@ function breakdown(items,small=false){
  <div class="legend">${rows.map(([key,v],i)=>`<div><i style="background:${colors[i%colors.length]}"></i><span>${esc(key)}</span>${small?"":"<b>"+money(v)+"</b>"}<strong>${Math.round(v/total*100)}%</strong></div>`).join("")}</div></div>`;
 }
 let db,session=null,family=null,members=[],wallets=[],cats=[],tx=[],budgets=[],tab="overview",scope="family",month=today().slice(0,7),busy=false,hidden=false,period="month",authScreen="intro";
+let realtimeChannel=null,realtimeFamilyId=null,realtimeTimer=null,realtimeQueued=false,realtimePoll=null;
+
 const catName=id=>cats.find(c=>c.id===id)?.name||"Khác";
 const visibleWallets=()=>wallets.filter(w=>w.scope===scope&&(scope==="family"||w.owner_user_id===session.user.id));
 const visibleTx=()=>tx.filter(t=>t.scope===scope&&(scope==="family"||t.user_id===session.user.id));
@@ -68,6 +70,11 @@ async function run(id,action){
 async function check(request){const {data,error}=await request;if(error)throw error;return data}
 export async function start(client){
  db=client;
+ document.addEventListener("close",e=>{if(e.target?.id==="modal"&&realtimeQueued)scheduleLiveRefresh(100)},true);
+ if(realtimePoll)clearInterval(realtimePoll);
+ realtimePoll=setInterval(()=>{if(!document.hidden&&navigator.onLine)scheduleLiveRefresh(0)},15000);
+ window.addEventListener("online",()=>scheduleLiveRefresh(0));
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)scheduleLiveRefresh(0)});
  root.addEventListener("click",e=>{
   const link=e.target.closest?.("[data-transaction-menu]");if(!link)return;
   const item=visibleTx().find(t=>String(t.id)===link.dataset.transactionMenu);if(item)openModal("transactionActions",item);
@@ -77,7 +84,7 @@ export async function start(client){
  document.addEventListener?.("visibilitychange",()=>{if(!document.hidden)refreshReminder()});
  window.addEventListener?.("storage",()=>refreshReminder());
  db.auth.onAuthStateChange((event,s)=>{
-  if(event==="SIGNED_OUT"){session=null;family=null;avatars=[];tx=[];wallets=[];budgets=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
+  if(event==="SIGNED_OUT"){stopRealtime();session=null;family=null;avatars=[];tx=[];wallets=[];budgets=[];members=[];cats=[];scope="family";tab="overview";hidden=false;month=today().slice(0,7);period="month";authScreen="login";authView();window.scrollTo(0,0)}
   else if(event==="PASSWORD_RECOVERY"){session=s;authScreen="recover";authView()}
   else if(s&&event==="SIGNED_IN"&&session?.user.id!==s.user.id){session=s;setTimeout(load,0)}
  });
@@ -99,6 +106,40 @@ async function historyFor(familyId){
   }
  }
 }
+
+function scheduleLiveRefresh(delay=300){
+ if(!session||!family)return;
+ clearTimeout(realtimeTimer);
+ realtimeTimer=setTimeout(()=>{
+  if(busy||document.querySelector("dialog[open]")){realtimeQueued=true;return;}
+  realtimeQueued=false;
+  const y=window.scrollY;
+  load().finally(()=>window.scrollTo(0,y));
+ },delay);
+}
+function stopRealtime(){
+ if(realtimeChannel){db.removeChannel(realtimeChannel);realtimeChannel=null;}
+ realtimeFamilyId=null;clearTimeout(realtimeTimer);
+}
+function ensureRealtime(familyId){
+ if(realtimeChannel&&realtimeFamilyId===familyId)return;
+ stopRealtime();realtimeFamilyId=familyId;
+ const channel=db.channel("family-sync:"+familyId);
+ const tables=["transactions","budgets","wallets","categories","cherry_avatars","debts"];
+ for(const table of tables){
+  for(const event of ["INSERT","UPDATE"]){
+   channel.on("postgres_changes",{event,schema:"public",table,filter:"family_id=eq."+familyId},()=>scheduleLiveRefresh(250));
+  }
+ }
+ channel.on("postgres_changes",{event:"UPDATE",schema:"public",table:"families",filter:"id=eq."+familyId},()=>scheduleLiveRefresh(250));
+ channel.subscribe(status=>{
+  if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
+   console.warn("Family realtime connection:",status);
+   setTimeout(()=>{if(session&&family?.id===familyId){realtimeFamilyId=null;ensureRealtime(familyId);}},3000);
+  }
+ });
+ realtimeChannel=channel;
+}
 async function load(){
  if(busy||!session)return;
  busy=true;const user=session.user.id;
@@ -117,6 +158,7 @@ async function load(){
   ]);
   if(session?.user.id!==user)return;
   family=f;[members,wallets,cats,tx,budgets,avatars]=results;
+  ensureRealtime(f.id);
   appView();processPushLink();
  }catch(e){
   if(session?.user.id!==user)return;
@@ -124,7 +166,10 @@ async function load(){
   const errorText=offline?"Không có kết nối internet. Vui lòng kiểm tra mạng rồi thử lại.":e.message;
   root.innerHTML=`<main class="setup"><section class="box">${brand()}<h2>Không thể tải dữ liệu</h2><p>${esc(errorText)}</p>${btn("Thử lại","RefreshCw","retry")}${btn("Đăng xuất","LogOut","logout","plain")}</section></main>`;
   $("retry").onclick=load;$("logout").onclick=logout;
- }finally{busy=false}
+ }finally{
+  busy=false;
+  if(realtimeQueued&&!document.querySelector("dialog[open]"))scheduleLiveRefresh(150);
+ }
 }
 function authView(){
  const intro=authScreen==="intro",signup=authScreen==="signup",forgot=authScreen==="forgot",recover=authScreen==="recover";
