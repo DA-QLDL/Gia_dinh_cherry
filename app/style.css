@@ -569,3 +569,5 @@ dialog button[hidden]{display:none}
 
 /* Phase 3: installment plans */
 .debtStatus.overdue{color:#b42318;background:#fee4e2}
+
+.debtStatus.dueToday{color:#9a6700;background:#fff2cc}
