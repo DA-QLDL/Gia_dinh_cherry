@@ -608,3 +608,10 @@ dialog button[hidden]{display:none}
 /* Phase 4.2: family calendar */
 .calendarEvent{padding:14px 0;border-bottom:1px solid var(--line)}
 .calendarEvent:last-child{border-bottom:0}
+
+
+/* Phase 4.3: family roles */
+.memberDetails{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.memberRole{max-width:138px;min-width:105px;padding:8px 7px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:12px}
+.member [data-remove-member]{font-size:12px;flex:none}
+@media(max-width:520px){.memberRole{max-width:112px;min-width:92px;font-size:11px}.member{gap:8px}}
