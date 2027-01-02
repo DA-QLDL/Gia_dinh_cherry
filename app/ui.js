@@ -526,15 +526,24 @@ function transactions(mt,inc,out){
  const page=$("page");let filter="all";
  page.innerHTML=sums(inc,out)+`<div class="tools"><div class="segments">${["Tất cả","Thu","Chi"].map((v,i)=>`<button class="${i?"":"on"}" data-filter="${["all","income","expense"][i]}">${v}</button>`).join("")}</div>
  <div class="search">${I("Search",19)}<input id="query" type="search" aria-label="Tìm giao dịch" placeholder="Tìm giao dịch"></div>
- ${btn("Excel (.xlsx)","Download","export","secondary")}</div><div id="exportError" role="status"></div><section class="panel"><div class="bar"><h3>${periodText(month)}</h3><small id="count"></small></div><div id="list"></div></section>`;
- let list=[];
+ ${btn("Excel (.xlsx)","Download","export","secondary")}</div><div id="exportError" role="status"></div><section class="panel"><div class="bar"><h3>${periodText(month)}</h3><small id="count"></small></div><div id="list"></div><div id="txPagination"></div></section>`;
+ let list=[],pageIndex=0;
+ const pageSize=30;
+ const renderPage=()=>{
+  const totalPages=Math.max(1,Math.ceil(list.length/pageSize));pageIndex=Math.min(pageIndex,totalPages-1);
+  const start=pageIndex*pageSize,visible=list.slice(start,start+pageSize);
+  $("list").innerHTML=visible.map(txRow).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
+  $("count").textContent=list.length+" giao dịch";
+  $("txPagination").innerHTML=list.length>pageSize?'<div class="pagination"><button type="button" data-tx-prev '+(pageIndex===0?"disabled":"")+' aria-label="Trang trước">‹</button><span>Trang '+(pageIndex+1)+' / '+totalPages+'</span><button type="button" data-tx-next '+(pageIndex>=totalPages-1?"disabled":"")+' aria-label="Trang sau">›</button></div><small class="paginationMeta">Hiển thị '+(start+1)+'–'+Math.min(start+pageSize,list.length)+' / '+list.length+' giao dịch</small>':(list.length?'<small class="paginationMeta">Hiển thị '+list.length+' giao dịch</small>':"");
+  $("export").disabled=!list.length;
+ };
  const refresh=()=>{
   const text=$("query").value.trim().toLowerCase();
   list=mt.filter(t=>(filter==="all"||t.kind===filter)&&[t.note,catName(t.category_id),t.amount,money(t.amount)].join(" ").toLowerCase().includes(text));
-  $("list").innerHTML=list.map(txRow).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
-  $("count").textContent=list.length+" giao dịch";$("export").disabled=!list.length;
+  pageIndex=0;renderPage();
  };
  $("query").oninput=refresh;
+ $("txPagination").onclick=e=>{if(e.target.closest("[data-tx-prev]"))pageIndex=Math.max(0,pageIndex-1);else if(e.target.closest("[data-tx-next]"))pageIndex++;else return;renderPage()};
  const filters=page.querySelectorAll("[data-filter]");
  filters.forEach(b=>b.onclick=()=>{filter=b.dataset.filter;filters.forEach(i=>i.classList.toggle("on",i===b));refresh()});
  $("export").onclick=()=>{
@@ -650,7 +659,16 @@ async function activityPage(){
   const rows=await check(db.from("activity_logs").select("*").eq("family_id",family.id).order("created_at",{ascending:false}).limit(100));
   const labels={transactions:"Giao dịch",wallets:"Ví tiền",budgets:"Ngân sách",debts:"Công nợ",installment_plans:"Trả góp",recurring_bills:"Hóa đơn định kỳ",savings_goals:"Quỹ tiết kiệm",family_assets:"Tài sản",family_events:"Lịch gia đình",family_members:"Thành viên"};
   const actions={create:"đã thêm",update:"đã chỉnh sửa",delete:"đã xóa"};
-  host.innerHTML="<section class=\"panel\"><div class=\"bar\"><h3>Hoạt động gần đây</h3><small>100 thao tác mới nhất</small></div>"+(rows.length?rows.map(r=>{const who=members.find(m=>m.user_id===r.actor_id)?.display_name||"Thành viên";const when=new Date(r.created_at).toLocaleString("vi-VN",{dateStyle:"short",timeStyle:"short"});return "<div class=\"activityRow\"><span class=\"activityDot\"></span><div><b>"+esc(who)+"</b> "+(actions[r.action]||"đã thao tác")+" <b>"+esc(labels[r.entity_type]||r.entity_type)+"</b><small>"+esc(when)+"</small></div></div>"}).join(""):empty("Chưa có hoạt động được ghi nhận."))+"</section>";
+  let pageIndex=0;const pageSize=30;
+  const renderActivity=()=>{
+   const totalPages=Math.max(1,Math.ceil(rows.length/pageSize));pageIndex=Math.min(pageIndex,totalPages-1);
+   const start=pageIndex*pageSize,visible=rows.slice(start,start+pageSize);
+   const entries=visible.map(r=>{const who=members.find(m=>m.user_id===r.actor_id)?.display_name||"Thành viên";const when=new Date(r.created_at).toLocaleString("vi-VN",{dateStyle:"short",timeStyle:"short"});return "<div class=\"activityRow\"><span class=\"activityDot\"></span><div><b>"+esc(who)+"</b> "+(actions[r.action]||"đã thao tác")+" <b>"+esc(labels[r.entity_type]||r.entity_type)+"</b><small>"+esc(when)+"</small></div></div>"}).join("");
+   const pager=rows.length>pageSize?'<div class="pagination"><button type="button" data-activity-prev '+(pageIndex===0?"disabled":"")+' aria-label="Trang trước">‹</button><span>Trang '+(pageIndex+1)+' / '+totalPages+'</span><button type="button" data-activity-next '+(pageIndex>=totalPages-1?"disabled":"")+' aria-label="Trang sau">›</button></div><small class="paginationMeta">Hiển thị '+(start+1)+'–'+Math.min(start+pageSize,rows.length)+' / '+rows.length+' thao tác</small>':(rows.length?'<small class="paginationMeta">Hiển thị '+rows.length+' thao tác</small>':"");
+   host.innerHTML="<section class=\"panel\"><div class=\"bar\"><h3>Hoạt động gần đây</h3><small>"+rows.length+" thao tác mới nhất</small></div>"+(entries||empty("Chưa có hoạt động được ghi nhận."))+pager+"</section>";
+  };
+  host.onclick=e=>{if(e.target.closest("[data-activity-prev]"))pageIndex=Math.max(0,pageIndex-1);else if(e.target.closest("[data-activity-next]"))pageIndex++;else return;renderActivity()};
+  renderActivity();
  }catch(e){host.innerHTML="<section class=\"panel\">"+empty("Không tải được nhật ký hoạt động: "+(e.message||"Lỗi kết nối"))+"</section>"}
 }
 function calendarPage(){
