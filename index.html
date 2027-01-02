@@ -15,7 +15,7 @@
 <script>
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.__pwaPrompt=e});
 window.addEventListener("appinstalled",()=>{window.__pwaPrompt=null});
-if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
+if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).catch(()=>{}));
 </script>
 <script type="module">
 const app=document.getElementById("app");
@@ -30,7 +30,7 @@ const showError=error=>{
 };
 try {
  stage="Đang tải giao diện";
- const ui=await Promise.race([import("./app/ui.js"),wait(15000,"Tải giao diện quá thời gian.")]);
+ const ui=await Promise.race([import("./app/ui.js?v=20270102-startup-fix"),wait(15000,"Tải giao diện quá thời gian.")]);
  stage="Đang tải thư viện kết nối";
  const sources=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm","https://esm.sh/@supabase/supabase-js@2"];
  let sdk,last;
