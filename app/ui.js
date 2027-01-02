@@ -443,6 +443,24 @@ function spendingInsights(items){
  const body=alerts.length?alerts.slice(0,3).map(a=>'<div class="debtRow"><div><b>'+esc(a.name)+'</b><small>Tháng này: '+money(a.now)+' · Trung bình 3 tháng trước: '+money(a.baseline)+'</small></div><strong class="negative">+'+money(a.delta)+'</strong></div>').join(""):'<p class="muted">Chưa phát hiện danh mục nào tăng mạnh so với mức trung bình 3 tháng trước.</p>';
  return '<section class="panel"><div class="bar"><h3>Phân tích chi tiêu</h3><small>So sánh 3 tháng</small></div>'+body+'<small class="muted">Đây là cảnh báo tham khảo: tăng ít nhất 50% và cao hơn trung bình ít nhất 100.000đ. Không tự kết luận giao dịch sai.</small></section>';
 }
+function cashflowForecast(items,balance){
+ const shift=(ym,delta)=>{const [y,m]=ym.split("-").map(Number),d=new Date(Date.UTC(y,m-1+delta,1));return d.toISOString().slice(0,7)};
+ const current=today().slice(0,7),months=[-1,-2,-3].map(n=>shift(current,n));
+ const history=items.filter(t=>t.occurred_on&&months.includes(t.occurred_on.slice(0,7))&&!t.transfer_group_id);
+ const used=months.filter(m=>history.some(t=>t.occurred_on.startsWith(m)));
+ const net=history.reduce((n,t)=>n+(t.kind==="income"?1:-1)*Number(t.amount||0),0);
+ const averageMonthly=used.length?net/used.length:0;
+ const projected=balance+averageMonthly;
+ const horizon=new Date(Date.now()+30*86400000).toLocaleDateString("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"});
+ const dueBills=bills.filter(b=>b.active&&b.scope===scope&&(scope==="family"||b.user_id===session.user.id)&&b.next_due_date>=today()&&b.next_due_date<=horizon);
+ const duePlans=installments.filter(p=>p.status==="open"&&p.scope===scope&&(scope==="family"||p.user_id===session.user.id)&&p.next_due_date&&p.next_due_date>=today()&&p.next_due_date<=horizon&&Number(p.paid_installments)<Number(p.total_installments));
+ const dueTotal=dueBills.reduce((n,b)=>n+Number(b.amount||0),0)+duePlans.reduce((n,p)=>n+Number(p.monthly_amount||0),0);
+ const count=dueBills.length+duePlans.length;
+ const estimate=used.length>=2?'<div class="cashflowNumbers"><div><small>Số dư hiện tại</small><b>'+money(balance)+'</b></div><div><small>Dự kiến sau 30 ngày</small><b class="'+(projected>=0?"positive":"negative")+'">'+money(projected)+'</b></div></div><small class="muted">Ước tính theo mức thu trừ chi trung bình của '+used.length+' tháng đã qua; không phải số dư cam kết.</small>':'<p class="muted">Cần có dữ liệu thu chi của ít nhất 2 tháng trước để dự báo đáng tin cậy hơn.</p>';
+ const due=count?'<div class="cashflowDue"><span>Khoản đến hạn trong 30 ngày ('+count+')</span><b class="negative">'+money(dueTotal)+'</b></div>':'<div class="cashflowDue"><span>Chưa có hóa đơn hoặc kỳ trả góp đến hạn trong 30 ngày.</span></div>';
+ const warning=count&&balance<dueTotal?'<p class="cashflowWarning">Số dư hiện tại thấp hơn tổng các khoản đã lên lịch trong 30 ngày tới. Gia đình nên kiểm tra kế hoạch thanh toán.</p>':'';
+ return '<section class="panel cashflowPanel"><div class="bar"><h3>Dự báo dòng tiền</h3><small>30 ngày tới</small></div>'+estimate+due+warning+'</section>';
+}
 function appView(){
  const vw=visibleWallets(),vt=visibleTx(),mt=vt.filter(t=>t.occurred_on?.startsWith(month));
  const inc=sum(mt,"income"),out=sum(mt,"expense"),bal=vw.reduce((s,w)=>s+Number(w.opening_balance||0),0)+sum(vt,"income")-sum(vt,"expense");
@@ -474,6 +492,7 @@ function appView(){
   ${sums(inc,out,now)}
   <div class="net homeNet"><b>Thu trừ chi trong ${now}</b><strong class="${inc>=out?"positive":"negative"}">${money(inc-out)}</strong></div>
   ${spendingInsights(vt)}
+  ${cashflowForecast(vt,bal)}
   <div class="shortcuts">${[nav[1],nav[3],nav[2],nav[4]].map(n=>quick(n)).join("")}</div>
   <div class="homeGrid">${panel("Chi tiêu theo danh mục",breakdown(mt,true),"reports")}${panel("Giao dịch gần đây",mt.slice(0,5).map(txRow).join("")||empty("Chưa có giao dịch trong tháng này."),"transactions")}</div>`;
   const showBalance=()=>{$("balance").textContent=hidden?"••••••••":money(bal);$("eye").innerHTML=I(hidden?"EyeOff":"Eye");$("eye").setAttribute("aria-label",hidden?"Hiện số dư":"Ẩn số dư")};
