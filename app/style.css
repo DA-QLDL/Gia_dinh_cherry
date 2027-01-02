@@ -697,3 +697,18 @@ dialog.appConfirmDialog{display:block;position:fixed;inset:50% auto auto 50%;tra
 .cashflowDue{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid var(--line)}
 .cashflowDue b{white-space:nowrap}
 .cashflowWarning{margin:4px 0 0;padding:11px 13px;border-radius:12px;background:#fff2e8;color:#99501b;font-size:13px}
+
+.reportSummary{margin-top:14px}
+.reportSummaryGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.reportSummaryGrid article{min-width:0;padding:12px;border-radius:13px;background:var(--page);display:flex;flex-direction:column;gap:5px}
+.reportSummaryGrid small,.reportBudget small{font-size:12px;color:var(--muted)}
+.reportSummaryGrid b{font-size:clamp(15px,3.6vw,20px);overflow-wrap:anywhere}
+.reportBudget{padding-top:12px;border-top:1px solid var(--line)}
+.reportBudget>div:first-child{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}
+.reportBudget>div:first-child span{font-size:13px;color:var(--muted)}
+.reportBudget>div:first-child b{font-size:14px}
+.reportBudget .track{height:9px;border-radius:20px;background:#e5eee5;overflow:hidden}
+.reportBudget .track i{display:block;height:100%;border-radius:20px;background:var(--green)}
+.reportBudget .track i.near{background:#e6a32b}
+.reportBudget .track i.over{background:var(--rose)}
+.reportBudget>small{display:block;margin-top:7px}
