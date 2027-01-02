@@ -797,13 +797,31 @@ function report(vt){
  });
  const max=Math.max(1,...months.flatMap(x=>[x.inc,x.out]));
  const chart=`<div class="chart">${months.map(x=>`<button data-month="${x.key}" title="${periodText(x.key)}: Thu ${money(x.inc)}, chi ${money(x.out)}"><div><i style="height:${x.inc/max*100}%"></i><i style="height:${x.out/max*100}%"></i></div><small>${Number(x.key.slice(5))}</small></button>`).join("")}</div>`;
+ const opening=visibleWallets().reduce((n,w)=>n+Number(w.opening_balance||0),0)+sum(vt.filter(t=>t.occurred_on&&t.occurred_on<periodStart),"income")-sum(vt.filter(t=>t.occurred_on&&t.occurred_on<periodStart),"expense");
+ const closing=opening+income-expense;
+ const monthKeys=[];for(let d=new Date(periodStart+"T00:00:00");d.toISOString().slice(0,10)<periodEnd;d.setMonth(d.getMonth()+1))monthKeys.push(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"));
+ const periodBudgets=budgets.filter(b=>b.scope===scope&&(scope==="family"||b.user_id===session.user.id)&&monthKeys.includes(String(b.month||"").slice(0,7)));
+ const budgetTotal=monthKeys.reduce((total,key)=>{const rows=periodBudgets.filter(b=>String(b.month||"").startsWith(key)),overall=rows.find(b=>!b.category_id);return total+(overall?Number(overall.limit_amount||0):rows.reduce((n,b)=>n+Number(b.limit_amount||0),0))},0);
+ const summary={income,expense,opening,closing,budget:budgetTotal,savingRate:income?Math.round((income-expense)/income*100):null};
+ const periodLabel=period==="month"?periodText(month):period==="quarter"?"Quý "+q+"/"+year:"Năm "+year;
  $("page").innerHTML=`<div class="segments period">${["month","quarter","year"].map((v,i)=>`<button data-period="${v}" class="${v===period?"on":""}">${["Tháng","Quý","Năm"][i]}</button>`).join("")}</div>
+ <div class="reportExportActions"><button type="button" class="secondary" id="exportReportXlsx">Xuất Excel</button><button type="button" class="secondary" id="printReport">Xuất PDF / In</button></div>
  ${sums(income,expense)}<div class="net"><b>Thu trừ chi</b><strong>${money(income-expense)}</strong></div>
  ${reportPeriodSummary(vt,items,year,periodStart,periodEnd)}
  ${panel("Thu / Chi theo thành viên",`<div class="memberReportLegend"><span>Thành viên</span><span>Thu / Chi</span></div>${memberRows||empty("Chưa có thành viên.")}`)}
  ${panel("Chi tiêu theo danh mục",breakdown(items))}
  ${panel("Thu và chi theo tháng",'<div class="chartKey"><span>Thu</span><span>Chi</span></div>'+chart)}
  ${wealthOverview(visibleWallets(),vt)}`;
+
+ $("exportReportXlsx").onclick=()=>{
+  try{
+   const walletNames=new Map(visibleWallets().map(w=>[w.id,w.name]));
+   const rows=items.map(t=>({...t,category:catName(t.category_id),wallet:walletNames.get(t.wallet_id)||"",created_by_name:creatorName(t.created_by),performed_by_name:performerName(t)}));
+   const blob=makeXlsx(rows,scope==="family"?"Sổ chung":"Sổ riêng",periodLabel,summary);
+   const a=document.createElement("a");a.download="gia-dinh-cherry-bao-cao-"+period+"-"+(period==="month"?month:year)+".xlsx";a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }catch(e){msg(e.message||"Không thể tạo tệp Excel.",true)}
+ };
+ $("printReport").onclick=()=>window.print();
  root.querySelectorAll("[data-period]").forEach(b=>b.onclick=()=>{period=b.dataset.period;appView()});
  root.querySelectorAll("[data-month]").forEach(b=>b.onclick=()=>{month=b.dataset.month;period="month";appView()});
 }

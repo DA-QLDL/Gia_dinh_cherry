@@ -29,7 +29,7 @@ function pack(parts){
 
 const xml=s=>String(s??"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]/gu,"�")
  .replace(/_x[0-9a-f]{4}_/ig,v=>"_x005F_"+v.slice(1)).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
-export function makeXlsx(list,book,month){
+export function makeXlsx(list,book,month,summary=null){
  if(list.length>1048571)throw Error("Quá nhiều giao dịch. Hãy lọc lại danh sách.");
  const rows=list.map((t,i)=>{
   const r=i+6,inc=t.kind==="income",date=Date.parse(t.occurred_on+"T00:00:00Z")/86400000+25569,amount=Number(t.amount);
@@ -44,7 +44,17 @@ export function makeXlsx(list,book,month){
    number("F",inc?18:17,amount)+cell("G",19,note)+cell("H",19,(t.kind==="income"?"Người thu: ":"Người chi: ")+((t.performed_by_name||"Không xác định")+"; ghi nhận: "+(t.created_by_name||"Không xác định")))+'</x:row>';
  }).join("");
  const sheet="xl/worksheets/sheet1.xml";
+ const summaryRows=summary?[
+  ["TỔNG KẾT TÀI CHÍNH",null],["Tổng thu",Number(summary.income||0)],["Tổng chi",Number(summary.expense||0)],
+  ["Thu trừ chi",Number(summary.income||0)-Number(summary.expense||0)],["Số dư đầu kỳ",Number(summary.opening||0)],
+  ["Số dư cuối kỳ",Number(summary.closing||0)],["Hạn mức ngân sách",Number(summary.budget||0)],
+  ["Tỷ lệ tiết kiệm",summary.savingRate===null?"Chưa có dữ liệu":Number(summary.savingRate)+"%"]
+ ].map((item,i)=>{const r=7+list.length+i,label=xml(item[0]),value=item[1];
+  const left='<x:c r="B'+r+'" s="3" t="inlineStr"><x:is><x:t>'+label+'</x:t></x:is></x:c>';
+  const right=value===null?"":typeof value==="number"?'<x:c r="F'+r+'" s="14" t="n"><x:v>'+value+'</x:v></x:c>':'<x:c r="F'+r+'" s="1" t="inlineStr"><x:is><x:t>'+xml(value)+'</x:t></x:is></x:c>';
+  return '<x:row r="'+r+'" ht="19" customHeight="1">'+left+right+'</x:row>';
+ }).join(""):"";
  const content=template[sheet].replace("{{book}}",()=>xml(book)).replace("{{month}}",()=>xml(month))
-  .replace("{{last}}",5+list.length).replace("<!--transactions-->",()=>rows);
+  .replace("{{last}}",5+list.length).replace("<!--transactions-->",()=>rows+summaryRows);
  return pack({...template,[sheet]:content});
 }
