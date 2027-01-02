@@ -712,3 +712,18 @@ dialog.appConfirmDialog{display:block;position:fixed;inset:50% auto auto 50%;tra
 .reportBudget .track i.near{background:#e6a32b}
 .reportBudget .track i.over{background:var(--rose)}
 .reportBudget>small{display:block;margin-top:7px}
+
+.reportExportActions{display:flex;gap:10px;justify-content:flex-end;margin:10px 0 14px}
+.reportExportActions button{min-height:40px}
+@media(max-width:480px){.reportExportActions{display:grid;grid-template-columns:1fr 1fr}.reportExportActions button{font-size:13px;padding:10px 8px}}
+@media print{
+ @page{size:A4 portrait;margin:12mm}
+ body{background:#fff!important;color:#111!important}
+ nav,header,.bottomNav,.sidebar,.topbar,.segments,.reportExportActions,button{display:none!important}
+ #page{display:block!important;width:100%!important;max-width:none!important}
+ .panel,.sum,.net{break-inside:avoid;box-shadow:none!important;border:1px solid #ddd!important}
+ .memberReportRow{break-inside:avoid}
+ .memberReportRow:not([open]) .memberReportDetail{display:none}
+ .chart{break-inside:avoid}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
