@@ -157,7 +157,7 @@ header{margin-bottom:var(--gap);flex-wrap:wrap}
 .action{width:100%;text-align:left;justify-content:flex-start;gap:16px}
 .action svg:last-child{margin-left:auto;color:var(--muted)}
 .member .glyph{border-radius:50%}
-#invite{max-width:400px;justify-self:center}
+#invite{width:100%;max-width:none;justify-self:stretch;align-self:stretch}
 body:has(dialog[open]){overflow:hidden}
 dialog{color:var(--ink);border:0;box-shadow:0 10px 55px #1537202e;border-radius:24px;width:min(480px,calc(100% - 32px));padding:22px;max-height:92dvh;overflow-y:auto}
 dialog::backdrop{background:#09231269}
