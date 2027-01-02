@@ -743,9 +743,9 @@ function familyPage(){
   root.querySelectorAll("[data-save-member]").forEach(b=>b.onclick=()=>run(b.id,async()=>{const sel=root.querySelector('[data-member-role="'+b.dataset.saveMember+'"]');if(!sel)return;const selectedRole=sel.value;const updated=await check(db.from("family_members").update({role:selectedRole}).eq("family_id",family.id).eq("user_id",sel.dataset.memberRole).select("id"));if(!updated?.length)throw Error("Không thể cập nhật vai trò. Máy chủ không xác nhận thay đổi.");await load();msg("Đã lưu vai trò thành viên thành công.")}));
   root.querySelectorAll("[data-remove-member]").forEach(b=>b.onclick=async()=>{if(!await appConfirm({title:"Gỡ thành viên?",message:"Bạn có chắc muốn gỡ thành viên này khỏi gia đình?",confirmText:"Gỡ thành viên",danger:true}))return;run("removeMember",async()=>{const removed=await check(db.from("family_members").delete().eq("family_id",family.id).eq("user_id",b.dataset.removeMember).select("id"));if(!removed?.length)throw Error("Không thể gỡ thành viên. Máy chủ không xác nhận thay đổi.");await load();msg("Đã gỡ thành viên khỏi gia đình.")})});
  }else{
-  $("page").innerHTML=title+`<section class="panel actions">${row("info","House","Thông tin gia đình")}${owner()?row("familyAvatar","Pencil","Đổi ảnh gia đình"):""}${row("personalAvatar","UserRound","Đổi ảnh cá nhân")}${row("reminder","BellRing","Nhắc nhập chi tiêu lúc 21:00")}${owner()?row("invite","QrCode","Mã mời tham gia"):""}${row("members","UsersRound","Thành viên và vai trò")}${row("sync","Cloud","Đồng bộ dữ liệu")}${row("install","Smartphone","Cài đặt ứng dụng")}${row("account","UserRound","Tài khoản của tôi")}</section>`;
+  $("page").innerHTML=title+`<section class="panel actions">${row("info","House","Thông tin gia đình")}${owner()?row("familyAvatar","Pencil","Đổi ảnh gia đình"):""}${row("personalAvatar","UserRound","Đổi ảnh cá nhân")}${row("reminder","BellRing","Nhắc nhập chi tiêu lúc 21:00")}${owner()?row("invite","QrCode","Mã mời tham gia"):""}${row("members","UsersRound","Thành viên và vai trò")}${row("sync","Cloud","Đồng bộ dữ liệu")}${owner()?row("backup","ShieldCheck","Sao lưu và phục hồi dữ liệu"):""}${row("install","Smartphone","Cài đặt ứng dụng")}${row("account","UserRound","Tài khoản của tôi")}</section>`;
   if(owner())$("invite").onclick=()=>openModal("invite");$("members").onclick=()=>go("members");if(owner())$("familyAvatar").onclick=()=>openModal("photo","family");$("personalAvatar").onclick=()=>openModal("photo","person");
-  for(const id of ["reminder","info","sync","install","account"])$(id).onclick=()=>openModal(id);
+  for(const id of ["reminder","info","sync","install","account"])$(id).onclick=()=>openModal(id);if(owner())$("backup").onclick=()=>openModal("backup");
  }
 }
 function logout(){
@@ -840,7 +840,7 @@ function notificationCenter(body,modal){
 function openModal(type,record=null){
  const writeTypes=["tx","editTx","transactionActions","transfer","wallet","budget","debt","debtRepay","installment","installmentEdit","installmentPay","installmentActions","debtActions","billActions","goalActions","assetActions","financeEdit","bill","billPay","goal","goalEntry","asset","assetEdit","event"];
  if(writeTypes.includes(type)&&!canWrite()){alert("Tài khoản của bạn chỉ có quyền xem. Hãy liên hệ chủ gia đình để thay đổi quyền.");return;}
- const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",transfer:"Chuyển tiền giữa các ví",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",installmentActions:"Quản lý khoản trả góp",debtActions:"Quản lý công nợ",billActions:"Quản lý hóa đơn",goalActions:"Quản lý mục tiêu tiết kiệm",assetActions:"Quản lý tài sản",financeEdit:"Chỉnh sửa thông tin",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",details:"Chi tiết ví",debt:"Thêm khoản công nợ",debtRepay:"Ghi nhận thanh toán",installment:"Thêm khoản trả góp",installmentEdit:"Sửa khoản trả góp",installmentPay:"Thanh toán kỳ trả góp",bill:"Thêm hóa đơn định kỳ",billPay:"Ghi nhận thanh toán hóa đơn",goal:"Tạo mục tiêu tiết kiệm",goalEntry:"Ghi nhận góp/rút quỹ",event:"Thêm sự kiện / công việc"}[type];
+ const title={photo:record==="family"?"Ảnh gia đình":"Ảnh cá nhân",reminder:"Nhắc nhập chi tiêu",transfer:"Chuyển tiền giữa các ví",tx:"Thêm giao dịch",editTx:"Sửa giao dịch",transactionActions:"Quản lý giao dịch",installmentActions:"Quản lý khoản trả góp",debtActions:"Quản lý công nợ",billActions:"Quản lý hóa đơn",goalActions:"Quản lý mục tiêu tiết kiệm",assetActions:"Quản lý tài sản",financeEdit:"Chỉnh sửa thông tin",wallet:"Thêm ví",budget:record?"Sửa ngân sách":"Đặt ngân sách",invite:"Mời thành viên",alerts:"Thông báo",info:"Thông tin gia đình",sync:"Đồng bộ dữ liệu",install:"Cài đặt ứng dụng",account:"Tài khoản của tôi",backup:"Sao lưu và phục hồi dữ liệu",details:"Chi tiết ví",debt:"Thêm khoản công nợ",debtRepay:"Ghi nhận thanh toán",installment:"Thêm khoản trả góp",installmentEdit:"Sửa khoản trả góp",installmentPay:"Thanh toán kỳ trả góp",bill:"Thêm hóa đơn định kỳ",billPay:"Ghi nhận thanh toán hóa đơn",goal:"Tạo mục tiêu tiết kiệm",goalEntry:"Ghi nhận góp/rút quỹ",event:"Thêm sự kiện / công việc"}[type];
  root.insertAdjacentHTML("beforeend",`<dialog aria-labelledby="modalTitle" id="modal"><div class="bar"><h2 id="modalTitle">${title}</h2><button class="round" id="close" aria-label="Đóng">${I("X")}</button></div><div id="modalBody"></div>${notice}</dialog>`);
  const modal=$("modal"),body=$("modalBody");if(type==="info")modal.classList.add("familyInfoDialog");
  $("close").onclick=()=>modal.close();
@@ -1101,6 +1101,27 @@ function openModal(type,record=null){
   body.innerHTML=`<div class="install">${brand()}<p>Thêm Gia Đình Cherry vào màn hình chính để mở như một ứng dụng.</p>
   ${window.__pwaPrompt?btn("Cài đặt","Smartphone","installNow"):"<p><b>iPhone:</b> trong Safari, chọn Chia sẻ → Thêm vào Màn hình chính.</p><p><b>Android:</b> mở menu trình duyệt, chọn Cài đặt ứng dụng hoặc Thêm vào màn hình chính.</p>"}<small>Cần kết nối mạng để xem và lưu giao dịch.</small></div>`;
   if($("installNow"))$("installNow").onclick=()=>run("installNow",async()=>{await window.__pwaPrompt.prompt();window.__pwaPrompt=null;modal.close()});
+ }else if(type==="backup"){
+  body.innerHTML='<p>Bản sao lưu chứa dữ liệu sổ gia đình và các lịch sử liên quan. Tệp được tải trực tiếp về thiết bị của bạn, không gửi sang dịch vụ lưu trữ bên thứ ba.</p><section class="panel backupInfo"><b>Gồm có</b><small>Giao dịch, ví, ngân sách, danh mục riêng, công nợ và thanh toán, trả góp, hóa đơn, quỹ tiết kiệm, tài sản, lịch gia đình, thành viên và ảnh đại diện.</small></section>'+btn("Tạo bản sao lưu (.json)","Download","createBackup")+'<div id="backupStatus" class="notice" role="status"></div><p class="muted">Hãy lưu tệp ở nơi an toàn. Chức năng phục hồi sẽ được bật sau khi hoàn tất kiểm tra tương thích và quyền ghi dữ liệu.</p>';
+  $("createBackup").onclick=()=>run("createBackup",async()=>{
+   const tables=["family_members","wallets","categories","transactions","budgets","debts","debt_payments","installment_plans","installment_payments","recurring_bills","recurring_bill_payments","savings_goals","savings_goal_entries","family_assets","family_events","cherry_avatars","activity_logs"];
+   const backup={format:"gia-dinh-cherry-backup",version:1,created_at:new Date().toISOString(),family:{id:family.id,name:family.name},data:{}};
+   for(const table of tables){
+    const rows=[];let offset=0;
+    for(;;){
+     let query=db.from(table).select("*").eq("family_id",family.id).order("id",{ascending:true}).range(offset,offset+499);
+     if(table==="categories")query=query.eq("is_default",false);
+     const page=await check(query);
+     rows.push(...page);if(page.length<500)break;offset+=page.length;
+    }
+    backup.data[table]=rows;
+   }
+   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json;charset=utf-8"});
+   const url=URL.createObjectURL(blob),a=document.createElement("a");
+   const safeName=(family.name||"gia-dinh").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"gia-dinh";
+   a.href=url;a.download="sao-luu-"+safeName+"-"+today()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+   $("backupStatus").textContent="Đã tạo bản sao lưu gồm "+tables.length+" nhóm dữ liệu.";
+  });
  }else if(type==="sync"){
   body.innerHTML='<p>Dữ liệu được lưu trong tài khoản của bạn. Tải lại để cập nhật các thay đổi từ thành viên khác.</p>'+btn("Tải lại dữ liệu","RefreshCw","syncNow");
   $("syncNow").onclick=()=>{modal.close();load()};
