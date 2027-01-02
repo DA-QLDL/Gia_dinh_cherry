@@ -764,3 +764,32 @@ dialog.appConfirmDialog{display:block;position:fixed;inset:50% auto auto 50%;tra
 /* Hide visible scrollbars throughout the app while preserving touch, wheel and keyboard scrolling. */
 *{scrollbar-width:none;-ms-overflow-style:none}
 *::-webkit-scrollbar{width:0;height:0;display:none}
+
+
+/* Center the family information dialog like the family photo dialog on every screen size. */
+dialog.familyInfoDialog{
+ position:fixed;
+ inset:50% auto auto 50%;
+ transform:translate(-50%,-50%);
+ width:min(480px,calc(100% - 36px));
+ max-width:480px;
+ max-height:min(88dvh,760px);
+ margin:0;
+ padding:22px 18px 24px;
+ border-radius:26px;
+ overflow-y:auto;
+ box-shadow:0 20px 60px #102b1c35;
+}
+dialog.familyInfoDialog::backdrop{
+ background:rgba(13,32,20,.42);
+ backdrop-filter:blur(2px);
+}
+@media(max-width:680px){
+ dialog.familyInfoDialog{
+  width:calc(100% - 28px);
+  max-width:480px;
+  max-height:84dvh;
+  padding:16px 14px 18px;
+  border-radius:24px;
+ }
+}
