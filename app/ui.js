@@ -493,7 +493,7 @@ function appView(){
   <div class="net homeNet"><b>Thu trừ chi trong ${now}</b><strong class="${inc>=out?"positive":"negative"}">${money(inc-out)}</strong></div>
   ${spendingInsights(vt)}
   ${cashflowForecast(vt,bal)}
-  ${wealthOverview(vw,vt)}
+
   <div class="shortcuts">${[nav[1],nav[3],nav[2],nav[4]].map(n=>quick(n)).join("")}</div>
   <div class="homeGrid">${panel("Chi tiêu theo danh mục",breakdown(mt,true),"reports")}${panel("Giao dịch gần đây",mt.slice(0,5).map(txRow).join("")||empty("Chưa có giao dịch trong tháng này."),"transactions")}</div>`;
   const showBalance=()=>{$("balance").textContent=hidden?"••••••••":money(bal);$("eye").innerHTML=I(hidden?"EyeOff":"Eye");$("eye").setAttribute("aria-label",hidden?"Hiện số dư":"Ẩn số dư")};
