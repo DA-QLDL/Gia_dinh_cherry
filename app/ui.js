@@ -511,7 +511,7 @@ function appView(){
    {title:"Sổ chi tiêu",tone:"violet",items:[["family","Sổ chung","BookOpen","green","Chi tiêu gia đình"],["personal","Sổ riêng","BookLock","violet","Chi tiêu cá nhân"]]},
    {title:"Gia đình và hệ thống",tone:"pink",items:[nav[6],nav[7],nav[13],nav[14]]}
   ];
-  page.innerHTML=`<div class="functionSections">${groups.map(g=>`<section class="functionSection ${g.tone}"><div class="functionSectionHead"><span class="functionSectionMark"></span><h2>${g.title}</h2><small>${g.items.length} chức năng</small></div><div class="functionGrid">${g.items.map(n=>quick(n,true)).join("")}</div></section>`).join("")}</div>
+  page.innerHTML=`<div class="functionSections">${groups.map(g=>`<section class="functionSection ${g.tone}"><div class="functionSectionHead"><span class="functionSectionMark"></span><h2>${g.title}</h2><small>${g.items.length} chức năng</small></div><div class="functionGrid">${g.items.map(n=>quick(n)).join("")}</div></section>`).join("")}</div>
   <div class="box accountbar">${avatar("family","avatar")}<div><b>${esc(family.name)}</b><small>${members.length} thành viên</small></div>${btn("Đăng xuất","LogOut","logoutMore","signout")}</div>`;
   $("logoutMore").onclick=logout;
  }else if(tab==="members"||tab==="settings")familyPage();
