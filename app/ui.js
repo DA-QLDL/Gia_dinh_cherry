@@ -429,7 +429,7 @@ function spendingInsights(items){
  const previous=[-1,-2,-3].map(n=>shift(current,n));
  const expense=items.filter(t=>t.kind==="expense"&&!t.transfer_group_id&&t.occurred_on);
  const priorMonths=new Set(expense.filter(t=>previous.includes(t.occurred_on.slice(0,7))).map(t=>t.occurred_on.slice(0,7)));
- if(priorMonths.size<2)return '<section class="panel"><div class="bar"><h3>Phân tích chi tiêu</h3></div><p class="muted">Cherry cần thêm dữ liệu của ít nhất 2 tháng trước để so sánh và nhận diện khoản chi tăng bất thường.</p></section>';
+ if(priorMonths.size<2)return '<section class="panel"><div class="bar"><h3>Phân tích chi tiêu</h3></div><p class="muted">Cần thêm dữ liệu 2 tháng để so sánh chi tiêu.</p></section>';
  const keys=new Set(expense.map(t=>t.category_id||"__other"));
  const alerts=[];
  for(const key of keys){
@@ -441,7 +441,7 @@ function spendingInsights(items){
  }
  alerts.sort((a,b)=>b.delta-a.delta);
  const body=alerts.length?alerts.slice(0,3).map(a=>'<div class="debtRow"><div><b>'+esc(a.name)+'</b><small>Tháng này: '+money(a.now)+' · Trung bình 3 tháng trước: '+money(a.baseline)+'</small></div><strong class="negative">+'+money(a.delta)+'</strong></div>').join(""):'<p class="muted">Chưa phát hiện danh mục nào tăng mạnh so với mức trung bình 3 tháng trước.</p>';
- return '<section class="panel"><div class="bar"><h3>Phân tích chi tiêu</h3><small>So sánh 3 tháng</small></div>'+body+'<small class="muted">Đây là cảnh báo tham khảo: tăng ít nhất 50% và cao hơn trung bình ít nhất 100.000đ. Không tự kết luận giao dịch sai.</small></section>';
+ return '<section class="panel"><div class="bar"><h3>Phân tích chi tiêu</h3><small>So sánh 3 tháng</small></div>'+body+'</section>';
 }
 function cashflowForecast(items,balance){
  const shift=(ym,delta)=>{const [y,m]=ym.split("-").map(Number),d=new Date(Date.UTC(y,m-1+delta,1));return d.toISOString().slice(0,7)};
@@ -456,7 +456,7 @@ function cashflowForecast(items,balance){
  const duePlans=installments.filter(p=>p.status==="open"&&p.scope===scope&&(scope==="family"||p.user_id===session.user.id)&&p.next_due_date&&p.next_due_date>=today()&&p.next_due_date<=horizon&&Number(p.paid_installments)<Number(p.total_installments));
  const dueTotal=dueBills.reduce((n,b)=>n+Number(b.amount||0),0)+duePlans.reduce((n,p)=>n+Number(p.monthly_amount||0),0);
  const count=dueBills.length+duePlans.length;
- const estimate=used.length>=2?'<div class="cashflowNumbers"><div><small>Số dư hiện tại</small><b>'+money(balance)+'</b></div><div><small>Dự kiến sau 30 ngày</small><b class="'+(projected>=0?"positive":"negative")+'">'+money(projected)+'</b></div></div><small class="muted">Ước tính theo mức thu trừ chi trung bình của '+used.length+' tháng đã qua; không phải số dư cam kết.</small>':'<p class="muted">Cần có dữ liệu thu chi của ít nhất 2 tháng trước để dự báo đáng tin cậy hơn.</p>';
+ const estimate=used.length>=2?'<div class="cashflowNumbers"><div><small>Số dư hiện tại</small><b>'+money(balance)+'</b></div><div><small>Dự kiến sau 30 ngày</small><b class="'+(projected>=0?"positive":"negative")+'">'+money(projected)+'</b></div></div>':'<p class="muted">Chưa đủ dữ liệu 2 tháng để dự báo.</p>';
  const due=count?'<div class="cashflowDue"><span>Khoản đến hạn trong 30 ngày ('+count+')</span><b class="negative">'+money(dueTotal)+'</b></div>':'<div class="cashflowDue"><span>Chưa có hóa đơn hoặc kỳ trả góp đến hạn trong 30 ngày.</span></div>';
  const warning=count&&balance<dueTotal?'<p class="cashflowWarning">Số dư hiện tại thấp hơn tổng các khoản đã lên lịch trong 30 ngày tới. Gia đình nên kiểm tra kế hoạch thanh toán.</p>':'';
  return '<section class="panel cashflowPanel"><div class="bar"><h3>Dự báo dòng tiền</h3><small>30 ngày tới</small></div>'+estimate+due+warning+'</section>';
@@ -511,7 +511,7 @@ function appView(){
    {title:"Sổ chi tiêu",tone:"violet",items:[["family","Sổ chung","BookOpen","green","Chi tiêu gia đình"],["personal","Sổ riêng","BookLock","violet","Chi tiêu cá nhân"]]},
    {title:"Gia đình và hệ thống",tone:"pink",items:[nav[6],nav[7],nav[13],nav[14]]}
   ];
-  page.innerHTML=`<div class="functionSections">${groups.map(g=>`<section class="functionSection ${g.tone}"><div class="functionSectionHead"><span class="functionSectionMark"></span><h2>${g.title}</h2><small>${g.items.length} chức năng</small></div><div class="functionGrid">${g.items.map(n=>quick(n,true)).join("")}</div></section>`).join("")}</div>
+  page.innerHTML=`<div class="functionSections">${groups.map(g=>`<section class="functionSection ${g.tone}"><div class="functionSectionHead"><span class="functionSectionMark"></span><h2>${g.title}</h2><small>${g.items.length} chức năng</small></div><div class="functionGrid">${g.items.map(n=>quick(n)).join("")}</div></section>`).join("")}</div>
   <div class="box accountbar">${avatar("family","avatar")}<div><b>${esc(family.name)}</b><small>${members.length} thành viên</small></div>${btn("Đăng xuất","LogOut","logoutMore","signout")}</div>`;
   $("logoutMore").onclick=logout;
  }else if(tab==="members"||tab==="settings")familyPage();
@@ -528,7 +528,7 @@ function transactions(mt,inc,out){
  <div class="search">${I("Search",19)}<input id="query" type="search" aria-label="Tìm giao dịch" placeholder="Tìm giao dịch"></div>
  ${btn("Excel (.xlsx)","Download","export","secondary")}</div><div id="exportError" role="status"></div><section class="panel"><div class="bar"><h3>${periodText(month)}</h3><small id="count"></small></div><div id="list"></div><div id="txPagination"></div></section>`;
  let list=[],pageIndex=0;
- const pageSize=30;
+ const pageSize=15;
  const renderPage=()=>{
   const totalPages=Math.max(1,Math.ceil(list.length/pageSize));pageIndex=Math.min(pageIndex,totalPages-1);
   const start=pageIndex*pageSize,visible=list.slice(start,start+pageSize);
@@ -651,7 +651,7 @@ function wealthOverview(vw,vt){
  const months=Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(5-i));return d.toLocaleDateString("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"}).slice(0,7)});
  const stats=months.map(m=>({m,inc:sum(vt.filter(t=>t.occurred_on?.startsWith(m)),"income"),out:sum(vt.filter(t=>t.occurred_on?.startsWith(m)),"expense")}));
  const max=Math.max(1,...stats.flatMap(x=>[x.inc,x.out]));
- return '<section class="wealthPanel"><div class="wealthHeading"><div><small>TỔNG QUAN TÀI CHÍNH</small><h3>Tài sản ròng ước tính</h3></div><span class="wealthIcon">'+I("ChartNoAxesCombined",22)+'</span></div><strong class="wealthNet '+(net>=0?"positive":"negative")+'">'+money(net)+'</strong><div class="wealthGrid"><div><small>Tiền trong ví</small><b>'+money(cash)+'</b></div><div><small>Tài sản đang sở hữu</small><b>'+money(assetTotal)+'</b></div><div><small>Khoản cho vay còn thu</small><b>'+money(receivable)+'</b></div><div><small>Nợ vay còn lại</small><b class="negative">'+money(borrowed)+'</b></div><div><small>Trả góp còn lại</small><b class="negative">'+money(installmentDebt)+'</b></div></div><div class="wealthSavings"><div><b>Mục tiêu tiết kiệm</b><strong>'+money(saved)+' / '+money(savingTarget)+'</strong></div><div class="wealthSavingsTrack"><i style="width:'+savingPct+'%"></i></div><small>'+activeGoals.length+' mục tiêu đang thực hiện · '+savingPct+'% tổng kế hoạch. Quỹ tiết kiệm theo dõi riêng, không cộng vào tài sản ròng để tránh tính trùng.</small></div><div class="wealthChartTitle"><b>Thu – chi 6 tháng gần đây</b><small>Đơn vị: VNĐ</small></div><div class="wealthBars">'+stats.map(x=>'<div class="wealthMonth"><div class="wealthBarPair"><i title="Thu '+money(x.inc)+'" class="wealthIncome" style="height:'+Math.max(x.inc?3:0,x.inc/max*68)+'px"></i><i title="Chi '+money(x.out)+'" class="wealthExpense" style="height:'+Math.max(x.out?3:0,x.out/max*68)+'px"></i></div><small>'+x.m.slice(5)+'/'+x.m.slice(2,4)+'</small></div>').join("")+'</div><div class="wealthLegend"><span><i class="wealthIncome"></i>Thu</span><span><i class="wealthExpense"></i>Chi</span></div></section>';
+ return '<section class="wealthPanel"><div class="wealthHeading"><div><small>TỔNG QUAN TÀI CHÍNH</small><h3>Tài sản ròng ước tính</h3></div><span class="wealthIcon">'+I("ChartNoAxesCombined",22)+'</span></div><strong class="wealthNet '+(net>=0?"positive":"negative")+'">'+money(net)+'</strong><div class="wealthGrid"><div><small>Tiền trong ví</small><b>'+money(cash)+'</b></div><div><small>Tài sản đang sở hữu</small><b>'+money(assetTotal)+'</b></div><div><small>Khoản cho vay còn thu</small><b>'+money(receivable)+'</b></div><div><small>Nợ vay còn lại</small><b class="negative">'+money(borrowed)+'</b></div><div><small>Trả góp còn lại</small><b class="negative">'+money(installmentDebt)+'</b></div></div><div class="wealthSavings"><div><b>Mục tiêu tiết kiệm</b><strong>'+money(saved)+' / '+money(savingTarget)+'</strong></div><div class="wealthSavingsTrack"><i style="width:'+savingPct+'%"></i></div><small>'+activeGoals.length+' mục tiêu · '+savingPct+'% kế hoạch</small></div><div class="wealthChartTitle"><b>Thu – chi 6 tháng gần đây</b><small>Đơn vị: VNĐ</small></div><div class="wealthBars">'+stats.map(x=>'<div class="wealthMonth"><div class="wealthBarPair"><i title="Thu '+money(x.inc)+'" class="wealthIncome" style="height:'+Math.max(x.inc?3:0,x.inc/max*68)+'px"></i><i title="Chi '+money(x.out)+'" class="wealthExpense" style="height:'+Math.max(x.out?3:0,x.out/max*68)+'px"></i></div><small>'+x.m.slice(5)+'/'+x.m.slice(2,4)+'</small></div>').join("")+'</div><div class="wealthLegend"><span><i class="wealthIncome"></i>Thu</span><span><i class="wealthExpense"></i>Chi</span></div></section>';
 }
 async function activityPage(){
  const host=$("page");host.innerHTML="<section class=\"panel\"><div class=\"empty\">Đang tải nhật ký hoạt động…</div></section>";
@@ -795,7 +795,7 @@ function reportPeriodSummary(vt,items,year,periodStart,periodEnd){
  return '<section class="panel reportSummary"><div class="bar"><h3>Tổng kết tài chính</h3><small>'+ (period==="year"?"Cả năm "+year:period==="quarter"?"Quý "+Math.ceil(Number(month.slice(5))/3)+"/"+year:"Tháng "+month.slice(5,7)+"/"+year)+'</small></div>'+
  '<div class="reportSummaryGrid"><article><small>Số dư đầu kỳ</small><b>'+money(opening)+'</b></article><article><small>Số dư cuối kỳ</small><b class="'+(closing>=0?"positive":"negative")+'">'+money(closing)+'</b></article><article><small>Thu trừ chi</small><b class="'+(sum(items,"income")>=spent?"positive":"negative")+'">'+money(sum(items,"income")-spent)+'</b></article><article><small>Tỷ lệ tiết kiệm</small><b>'+(sum(items,"income")>0?Math.round((sum(items,"income")-spent)/sum(items,"income")*100)+"%":"—")+'</b></article></div>'+
  '<div class="reportBudget"><div><span>Thực hiện ngân sách</span><b>'+(budgetTotal?ratio+"%":"Chưa đặt ngân sách")+'</b></div><div class="track"><i class="'+(ratio!==null&&ratio>100?"over":ratio!==null&&ratio>=80?"near":"")+'" style="width:'+(ratio===null?0:Math.min(100,ratio))+'%"></i></div><small>'+money(spent)+' đã chi'+(budgetTotal?" / "+money(budgetTotal)+" hạn mức":"")+(ratio!==null&&ratio>100?" · Đã vượt "+money(spent-budgetTotal):"")+'</small></div>'+
- '<small class="balanceExplain">Số dư tính từ số dư đầu ví và các giao dịch thu/chi đã ghi nhận; chuyển tiền nội bộ không tính là thu hoặc chi. Ngân sách tổng hợp theo từng tháng trong kỳ.</small></section>';
+ '</section>';
 }
 function report(vt){
  const year=Number(month.slice(0,4)),m=Number(month.slice(5)),q=Math.ceil(m/3);
