@@ -491,9 +491,6 @@ function appView(){
   page.innerHTML=`<section class="hero"><div class="house"></div><div class="balance"><div><small>Tổng số dư</small><strong id="balance"></strong></div><button class="round" id="eye"></button></div></section>
   ${sums(inc,out,now)}
   <div class="net homeNet"><b>Thu trừ chi trong ${now}</b><strong class="${inc>=out?"positive":"negative"}">${money(inc-out)}</strong></div>
-  ${spendingInsights(vt)}
-  ${cashflowForecast(vt,bal)}
-
   <div class="shortcuts">${[nav[1],nav[3],nav[2],nav[4]].map(n=>quick(n)).join("")}</div>
   <div class="homeGrid">${panel("Chi tiêu theo danh mục",breakdown(mt,true),"reports")}${panel("Giao dịch gần đây",mt.slice(0,5).map(txRow).join("")||empty("Chưa có giao dịch trong tháng này."),"transactions")}</div>`;
   const showBalance=()=>{$("balance").textContent=hidden?"••••••••":money(bal);$("eye").innerHTML=I(hidden?"EyeOff":"Eye");$("eye").setAttribute("aria-label",hidden?"Hiện số dư":"Ẩn số dư")};
@@ -786,6 +783,7 @@ function report(vt){
  const year=Number(month.slice(0,4)),m=Number(month.slice(5)),q=Math.ceil(m/3);
  const items=vt.filter(t=>!t.transfer_group_id&&(period==="month"?t.occurred_on?.startsWith(month):t.occurred_on?.startsWith(year+"-")&&(period==="year"||Math.ceil(Number(t.occurred_on.slice(5,7))/3)===q)));
  const income=sum(items,"income"),expense=sum(items,"expense");
+ const currentBalance=visibleWallets().reduce((n,w)=>n+Number(w.opening_balance||0),0)+sum(vt,"income")-sum(vt,"expense");
  const periodStart=period==="month"?month+"-01":period==="quarter"?year+"-"+String((q-1)*3+1).padStart(2,"0")+"-01":year+"-01-01";
  const periodEnd=period==="month"?new Date(year,m,1).toISOString().slice(0,10):period==="quarter"?new Date(year,q*3,1).toISOString().slice(0,10):(year+1)+"-01-01";
  const memberStats=members.map(member=>{
@@ -808,7 +806,9 @@ function report(vt){
  ${panel("Thu / Chi theo thành viên",`<div class="memberReportLegend"><span>Thành viên</span><span>Thu / Chi</span></div>${memberRows||empty("Chưa có thành viên.")}`)}
  ${panel("Chi tiêu theo danh mục",breakdown(items))}
  ${wealthOverview(visibleWallets(),vt)}
- ${reportPeriodSummary(vt,items,year,periodStart,periodEnd)}`;
+ ${reportPeriodSummary(vt,items,year,periodStart,periodEnd)}
+ ${spendingInsights(vt)}
+ ${cashflowForecast(vt,currentBalance)}`;
 
  $("exportReportXlsx").onclick=()=>{
   try{
