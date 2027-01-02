@@ -24,7 +24,7 @@ export function attachVoiceInput({onResult,onStatus}={}){
  recognition.onend=()=>{listening=false;button.textContent="🎙️ Nhập bằng giọng nói";};
  recognition.onerror=e=>{
   listening=false;
-  const messages={not-allowed:"Bạn chưa cấp quyền micro cho trình duyệt.",no-speech:"Chưa nghe rõ. Bạn thử nói lại nhé.",network:"Kết nối mạng không ổn định."};
+  const messages={"not-allowed":"Bạn chưa cấp quyền micro cho trình duyệt.","no-speech":"Chưa nghe rõ. Bạn thử nói lại nhé.",network:"Kết nối mạng không ổn định."};
   status(messages[e.error]||"Không nhận được giọng nói. Thử lại nhé.");
  };
  recognition.onresult=e=>{
