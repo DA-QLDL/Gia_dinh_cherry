@@ -1102,7 +1102,7 @@ function openModal(type,record=null){
   ${window.__pwaPrompt?btn("Cài đặt","Smartphone","installNow"):"<p><b>iPhone:</b> trong Safari, chọn Chia sẻ → Thêm vào Màn hình chính.</p><p><b>Android:</b> mở menu trình duyệt, chọn Cài đặt ứng dụng hoặc Thêm vào màn hình chính.</p>"}<small>Cần kết nối mạng để xem và lưu giao dịch.</small></div>`;
   if($("installNow"))$("installNow").onclick=()=>run("installNow",async()=>{await window.__pwaPrompt.prompt();window.__pwaPrompt=null;modal.close()});
  }else if(type==="backup"){
-  body.innerHTML='<p>Bản sao lưu chứa dữ liệu sổ gia đình và các lịch sử liên quan. Tệp được tải trực tiếp về thiết bị của bạn, không gửi sang dịch vụ lưu trữ bên thứ ba.</p><section class="panel backupInfo"><b>Gồm có</b><small>Giao dịch, ví, ngân sách, danh mục riêng, công nợ và thanh toán, trả góp, hóa đơn, quỹ tiết kiệm, tài sản, lịch gia đình, thành viên và ảnh đại diện.</small></section>'+btn("Tạo bản sao lưu (.json)","Download","createBackup")+'<div id="backupStatus" class="notice" role="status"></div><p class="muted">Hãy lưu tệp ở nơi an toàn. Chức năng phục hồi sẽ được bật sau khi hoàn tất kiểm tra tương thích và quyền ghi dữ liệu.</p>';
+  body.innerHTML='<p>Bản sao lưu chứa dữ liệu sổ gia đình và lịch sử liên quan. Tệp được tải trực tiếp về thiết bị.</p><section class="panel backupInfo"><b>Gồm có</b><small>Giao dịch, ví, ngân sách, danh mục riêng, công nợ, trả góp, hóa đơn, quỹ tiết kiệm, tài sản, lịch gia đình, thành viên, ảnh đại diện, thông báo và nhật ký.</small></section>'+btn("Tạo bản sao lưu (.json)","Download","createBackup")+'<div class="field"><label for="restoreFile">Phục hồi từ tệp sao lưu (.json)</label><input id="restoreFile" type="file" accept="application/json,.json"></div><div id="backupStatus" class="notice" role="status"></div><p class="muted">Phục hồi sẽ thêm hoặc cập nhật bản ghi theo mã dữ liệu; không tự xóa dữ liệu hiện có. Thành viên và nhật ký kiểm toán không bị ghi đè.</p>';
   $("createBackup").onclick=()=>run("createBackup",async()=>{
    const tables=["family_members","wallets","categories","transactions","budgets","debts","debt_payments","installment_plans","installment_payments","recurring_bills","recurring_bill_payments","savings_goals","savings_goal_entries","family_assets","family_events","cherry_avatars","activity_logs","cherry_notifications"];
    const backup={format:"gia-dinh-cherry-backup",version:1,created_at:new Date().toISOString(),family:{id:family.id,name:family.name},data:{}};
@@ -1122,6 +1122,38 @@ function openModal(type,record=null){
    a.href=url;a.download="sao-luu-"+safeName+"-"+today()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
    $("backupStatus").textContent="Đã tạo bản sao lưu gồm "+tables.length+" nhóm dữ liệu.";
   });
+  $("restoreFile").onchange=async event=>{
+   const file=event.target.files?.[0];if(!file)return;
+   if(!owner()){msg("Chỉ chủ gia đình mới được phục hồi dữ liệu.",true);event.target.value="";return;}
+   const confirmed=window.confirm("Phục hồi sẽ thêm hoặc cập nhật các bản ghi trong gia đình này theo tệp đã chọn. Dữ liệu hiện có không tự bị xóa, nhưng các bản ghi trùng mã sẽ được cập nhật. Nếu mất kết nối giữa chừng, hãy chạy lại cùng tệp để tiếp tục. Bạn đã kiểm tra đúng tệp và muốn tiếp tục?");
+   if(!confirmed){event.target.value="";return;}
+   const input=event.target;input.disabled=true;
+   try{
+    const backup=JSON.parse(await file.text());
+    if(backup?.format!=="gia-dinh-cherry-backup"||backup?.version!==1||backup?.family?.id!==family.id||!backup.data||typeof backup.data!=="object")throw Error("Tệp sao lưu không hợp lệ hoặc thuộc gia đình khác.");
+    const order=["wallets","categories","transactions","budgets","debts","debt_payments","installment_plans","installment_payments","recurring_bills","recurring_bill_payments","savings_goals","savings_goal_entries","family_assets","family_events","cherry_avatars","cherry_notifications"];
+    for(const table of order){
+     const source=backup.data[table];
+     if(source!==undefined&&(!Array.isArray(source)||source.some(row=>!row||row.family_id!==family.id)))throw Error("Dữ liệu nhóm "+table+" không hợp lệ hoặc không thuộc gia đình này.");
+    }
+    let restored=0;
+    for(const table of order){
+     const source=backup.data[table];if(source===undefined)continue;
+     if(!Array.isArray(source))throw Error("Dữ liệu nhóm "+table+" trong tệp không hợp lệ.");
+     const rows=source.filter(row=>row&&row.family_id===family.id&&(table!=="cherry_notifications"||row.user_id===session.user.id));
+     for(let i=0;i<rows.length;i+=100){
+      const chunk=rows.slice(i,i+100);
+      const request=table==="cherry_avatars"
+       ?db.from(table).upsert(chunk,{onConflict:"family_id,kind,subject_id"})
+       :db.from(table).upsert(chunk,{onConflict:"id"});
+      await check(request);restored+=chunk.length;
+     }
+    }
+    $("backupStatus").textContent="Đã phục hồi "+restored+" bản ghi. Thành viên và nhật ký kiểm toán được giữ nguyên.";
+    await load();
+   }catch(error){$("backupStatus").textContent=error.message||"Không thể phục hồi tệp sao lưu."; $("backupStatus").className="notice error";}
+   finally{input.disabled=false;input.value="";}
+  };
  }else if(type==="sync"){
   body.innerHTML='<p>Dữ liệu được lưu trong tài khoản của bạn. Tải lại để cập nhật các thay đổi từ thành viên khác.</p>'+btn("Tải lại dữ liệu","RefreshCw","syncNow");
   $("syncNow").onclick=()=>{modal.close();load()};
