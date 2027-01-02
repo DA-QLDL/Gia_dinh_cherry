@@ -157,7 +157,7 @@ header{margin-bottom:var(--gap);flex-wrap:wrap}
 .action{width:100%;text-align:left;justify-content:flex-start;gap:16px}
 .action svg:last-child{margin-left:auto;color:var(--muted)}
 .member .glyph{border-radius:50%}
-#invite{max-width:400px;justify-self:center}
+#invite{width:100%;max-width:none;justify-self:stretch;align-self:stretch}
 body:has(dialog[open]){overflow:hidden}
 dialog{color:var(--ink);border:0;box-shadow:0 10px 55px #1537202e;border-radius:24px;width:min(480px,calc(100% - 32px));padding:22px;max-height:92dvh;overflow-y:auto}
 dialog::backdrop{background:#09231269}
@@ -761,3 +761,6 @@ dialog.appConfirmDialog{display:block;position:fixed;inset:50% auto auto 50%;tra
 .pagination button:disabled{opacity:.35;cursor:not-allowed}
 .pagination span{font-size:13px;font-weight:700;color:var(--dark);font-variant-numeric:tabular-nums}
 .paginationMeta{display:block;text-align:center;color:var(--muted);font-size:12px;margin:5px 0 2px}
+/* Hide visible scrollbars throughout the app while preserving touch, wheel and keyboard scrolling. */
+*{scrollbar-width:none;-ms-overflow-style:none}
+*::-webkit-scrollbar{width:0;height:0;display:none}
