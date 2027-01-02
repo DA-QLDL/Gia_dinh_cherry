@@ -1010,24 +1010,32 @@ function openModal(type,record=null){
   const voiceButton=document.createElement("button");
   voiceButton.type="button";voiceButton.className="secondary";voiceButton.id="voiceEntry";
   voiceButton.textContent="🎙️ Nhập bằng giọng nói";
-  const voiceHint=document.createElement("small");
-  voiceHint.className="voiceHint";
-  voiceHint.textContent="Ví dụ: Chi 50 nghìn tiền ăn trưa. Cherry sẽ điền thử, bạn kiểm tra lại trước khi lưu.";
-  $("note").parentElement.after(voiceButton,voiceHint);
+  $("note").parentElement.after(voiceButton);
   const receiptWrap=document.createElement("section");
   receiptWrap.className="receiptAssist";
-  receiptWrap.innerHTML='<label class="field">Chụp / chọn ảnh hóa đơn<input id="receiptFile" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label><div id="receiptStatus" role="status" aria-live="polite"></div><div id="receiptPreview"></div><button type="button" class="secondary" id="readReceiptBtn">📷 Đọc hóa đơn</button>';
-  voiceHint.after(receiptWrap);
-  const receiptFile=$("receiptFile"),receiptBtn=$("readReceiptBtn");
-  receiptBtn.disabled=true;
-  receiptFile.onchange=()=>{
-   const file=receiptFile.files?.[0];
+  receiptWrap.innerHTML='<div class="receiptHeading"><span class="receiptIcon">▧</span><div><b>Hóa đơn / chứng từ</b><small>Chụp ảnh mới hoặc chọn ảnh có sẵn trong điện thoại</small></div></div><div class="receiptChoices"><button type="button" class="receiptChoice" id="captureReceiptBtn"><span class="receiptChoiceIcon">📷</span><span><b>Chụp hóa đơn</b><small>Dùng máy ảnh</small></span><span class="receiptArrow">›</span></button><button type="button" class="receiptChoice" id="chooseReceiptBtn"><span class="receiptChoiceIcon">▧</span><span><b>Chọn ảnh</b><small>Từ thư viện ảnh</small></span><span class="receiptArrow">›</span></button></div><input id="receiptCameraFile" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden><input id="receiptGalleryFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><div id="receiptPreview" class="receiptPreview" hidden></div><div id="receiptStatus" class="receiptStatus" role="status" aria-live="polite"></div><button type="button" class="primary receiptReadBtn" id="readReceiptBtn" disabled>✦ Đọc thông tin hóa đơn</button>';
+  voiceButton.after(receiptWrap);
+  const cameraFile=$("receiptCameraFile"),galleryFile=$("receiptGalleryFile"),receiptBtn=$("readReceiptBtn");
+  let receiptObjectUrl="";
+  $("captureReceiptBtn").onclick=()=>cameraFile.click();
+  $("chooseReceiptBtn").onclick=()=>galleryFile.click();
+  const setReceiptFile=file=>{
    receiptBtn.disabled=!file;
-   $("receiptPreview").textContent=file?"Đã chọn ảnh: "+file.name:"";
    $("receiptStatus").textContent="";
+   const preview=$("receiptPreview");
+   if(receiptObjectUrl){URL.revokeObjectURL(receiptObjectUrl);receiptObjectUrl="";}
+   if(!file){preview.hidden=true;preview.innerHTML="";return;}
+   receiptObjectUrl=URL.createObjectURL(file);
+   preview.hidden=false;
+   preview.innerHTML='<img alt="Xem trước hóa đơn"><div class="receiptPreviewInfo"><b></b><small>Ảnh đã sẵn sàng để đọc</small></div><button type="button" class="receiptClear" aria-label="Bỏ ảnh đã chọn">×</button>';
+   preview.querySelector("img").src=receiptObjectUrl;
+   preview.querySelector(".receiptPreviewInfo b").textContent=file.name;
+   preview.querySelector(".receiptClear").onclick=()=>{cameraFile.value="";galleryFile.value="";setReceiptFile(null)};
   };
+  cameraFile.onchange=()=>{galleryFile.value="";setReceiptFile(cameraFile.files?.[0]||null)};
+  galleryFile.onchange=()=>{cameraFile.value="";setReceiptFile(galleryFile.files?.[0]||null)};
   receiptBtn.onclick=()=>run("readReceiptBtn",async()=>{
-   const file=receiptFile.files?.[0];if(!file)throw Error("Bạn hãy chụp hoặc chọn ảnh hóa đơn trước.");
+   const file=cameraFile.files?.[0]||galleryFile.files?.[0];if(!file)throw Error("Bạn hãy chụp hoặc chọn ảnh hóa đơn trước.");
    const result=await readReceipt(file,{onStatus:s=>{$("receiptStatus").textContent=s}});
    $("note").value=result.text.slice(0,500);
    if(result.amount)$("amount").value=String(result.amount);
