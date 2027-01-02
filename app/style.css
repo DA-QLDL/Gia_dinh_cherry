@@ -761,3 +761,6 @@ dialog.appConfirmDialog{display:block;position:fixed;inset:50% auto auto 50%;tra
 .pagination button:disabled{opacity:.35;cursor:not-allowed}
 .pagination span{font-size:13px;font-weight:700;color:var(--dark);font-variant-numeric:tabular-nums}
 .paginationMeta{display:block;text-align:center;color:var(--muted);font-size:12px;margin:5px 0 2px}
+/* Hide visible scrollbars throughout the app while preserving touch, wheel and keyboard scrolling. */
+*{scrollbar-width:none;-ms-overflow-style:none}
+*::-webkit-scrollbar{width:0;height:0;display:none}
