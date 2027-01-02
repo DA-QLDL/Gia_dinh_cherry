@@ -528,7 +528,7 @@ function transactions(mt,inc,out){
  <div class="search">${I("Search",19)}<input id="query" type="search" aria-label="Tìm giao dịch" placeholder="Tìm giao dịch"></div>
  ${btn("Excel (.xlsx)","Download","export","secondary")}</div><div id="exportError" role="status"></div><section class="panel"><div class="bar"><h3>${periodText(month)}</h3><small id="count"></small></div><div id="list"></div><div id="txPagination"></div></section>`;
  let list=[],pageIndex=0;
- const pageSize=30;
+ const pageSize=15;
  const renderPage=()=>{
   const totalPages=Math.max(1,Math.ceil(list.length/pageSize));pageIndex=Math.min(pageIndex,totalPages-1);
   const start=pageIndex*pageSize,visible=list.slice(start,start+pageSize);
