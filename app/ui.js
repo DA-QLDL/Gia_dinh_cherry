@@ -1,5 +1,6 @@
 import {deviceStatus,enablePush,disablePush,testPush} from "./push.js";
 import {attachVoiceInput,parseSpokenTransaction} from "./voice.js";
+import {readReceipt} from "./receipt.js";
 import {icon as I} from './icons.js';
 import {makeXlsx} from './excel.js';
 const $=id=>document.getElementById(id);
@@ -919,6 +920,27 @@ function openModal(type,record=null){
   voiceHint.className="voiceHint";
   voiceHint.textContent="Ví dụ: Chi 50 nghìn tiền ăn trưa. Cherry sẽ điền thử, bạn kiểm tra lại trước khi lưu.";
   $("note").parentElement.after(voiceButton,voiceHint);
+  const receiptWrap=document.createElement("section");
+  receiptWrap.className="receiptAssist";
+  receiptWrap.innerHTML='<label class="field">Chụp / chọn ảnh hóa đơn<input id="receiptFile" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label><div id="receiptStatus" role="status" aria-live="polite"></div><div id="receiptPreview"></div><button type="button" class="secondary" id="readReceiptBtn">📷 Đọc hóa đơn</button>';
+  voiceHint.after(receiptWrap);
+  const receiptFile=$("receiptFile"),receiptBtn=$("readReceiptBtn");
+  receiptBtn.disabled=true;
+  receiptFile.onchange=()=>{
+   const file=receiptFile.files?.[0];
+   receiptBtn.disabled=!file;
+   $("receiptPreview").textContent=file?"Đã chọn ảnh: "+file.name:"";
+   $("receiptStatus").textContent="";
+  };
+  receiptBtn.onclick=()=>run("readReceiptBtn",async()=>{
+   const file=receiptFile.files?.[0];if(!file)throw Error("Bạn hãy chụp hoặc chọn ảnh hóa đơn trước.");
+   const result=await readReceipt(file,{onStatus:s=>{$("receiptStatus").textContent=s}});
+   $("note").value=result.text.slice(0,500);
+   if(result.amount)$("amount").value=String(result.amount);
+   $("receiptStatus").textContent=result.amount
+    ?"Đã đọc hóa đơn và nhận diện tổng thanh toán "+money(result.amount)+". Hãy kiểm tra lại trước khi lưu."
+    :"Đã đọc nội dung nhưng chưa xác định chắc chắn tổng thanh toán. Bạn nhập số tiền thủ công nhé.";
+  });
   attachVoiceInput({onResult:transcript=>{
    const parsed=parseSpokenTransaction(transcript);
    if(parsed.kind)choose(parsed.kind);
