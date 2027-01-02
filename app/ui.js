@@ -804,15 +804,15 @@ function report(vt){
  const budgetTotal=monthKeys.reduce((total,key)=>{const rows=periodBudgets.filter(b=>String(b.month||"").startsWith(key)),overall=rows.find(b=>!b.category_id);return total+(overall?Number(overall.limit_amount||0):rows.reduce((n,b)=>n+Number(b.limit_amount||0),0))},0);
  const summary={income,expense,opening,closing,budget:budgetTotal,savingRate:income?Math.round((income-expense)/income*100):null};
  const periodLabel=period==="month"?periodText(month):period==="quarter"?"Quý "+q+"/"+year:"Năm "+year;
- $("page").innerHTML=`<div class="segments period">${["month","quarter","year"].map((v,i)=>`<button data-period="${v}" class="${v===period?"on":""}">${["Tháng","Quý","Năm"][i]}`).join("")}</div>
+ $("page").innerHTML=`<div class="segments period">${["month","quarter","year"].map((v,i)=>`<button data-period="${v}" class="${v===period?"on":""}">${["Tháng","Quý","Năm"][i]}</button>`).join("")}</div>
  <div class="reportExportActions"><button type="button" class="secondary" id="exportReportXlsx">Xuất Excel</button><button type="button" class="secondary" id="printReport">Xuất PDF / In</button></div>
- ${sums(income,expense)}`;
-<div class="net"><b>Thu trừ chi</b><strong>${money(income-expense)}</strong></div>
+ ${sums(income,expense)}<div class="net"><b>Thu trừ chi</b><strong>${money(income-expense)}</strong></div>
  ${reportPeriodSummary(vt,items,year,periodStart,periodEnd)}
  ${panel("Thu / Chi theo thành viên",`<div class="memberReportLegend"><span>Thành viên</span><span>Thu / Chi</span></div>${memberRows||empty("Chưa có thành viên.")}`)}
  ${panel("Chi tiêu theo danh mục",breakdown(items))}
  ${panel("Thu và chi theo tháng",'<div class="chartKey"><span>Thu</span><span>Chi</span></div>'+chart)}
  ${wealthOverview(visibleWallets(),vt)}`;
+
  $("exportReportXlsx").onclick=()=>{
   try{
    const walletNames=new Map(visibleWallets().map(w=>[w.id,w.name]));
