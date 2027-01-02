@@ -491,9 +491,6 @@ function appView(){
   page.innerHTML=`<section class="hero"><div class="house"></div><div class="balance"><div><small>Tổng số dư</small><strong id="balance"></strong></div><button class="round" id="eye"></button></div></section>
   ${sums(inc,out,now)}
   <div class="net homeNet"><b>Thu trừ chi trong ${now}</b><strong class="${inc>=out?"positive":"negative"}">${money(inc-out)}</strong></div>
-  ${spendingInsights(vt)}
-  ${cashflowForecast(vt,bal)}
-
   <div class="shortcuts">${[nav[1],nav[3],nav[2],nav[4]].map(n=>quick(n)).join("")}</div>
   <div class="homeGrid">${panel("Chi tiêu theo danh mục",breakdown(mt,true),"reports")}${panel("Giao dịch gần đây",mt.slice(0,5).map(txRow).join("")||empty("Chưa có giao dịch trong tháng này."),"transactions")}</div>`;
   const showBalance=()=>{$("balance").textContent=hidden?"••••••••":money(bal);$("eye").innerHTML=I(hidden?"EyeOff":"Eye");$("eye").setAttribute("aria-label",hidden?"Hiện số dư":"Ẩn số dư")};
@@ -529,15 +526,24 @@ function transactions(mt,inc,out){
  const page=$("page");let filter="all";
  page.innerHTML=sums(inc,out)+`<div class="tools"><div class="segments">${["Tất cả","Thu","Chi"].map((v,i)=>`<button class="${i?"":"on"}" data-filter="${["all","income","expense"][i]}">${v}</button>`).join("")}</div>
  <div class="search">${I("Search",19)}<input id="query" type="search" aria-label="Tìm giao dịch" placeholder="Tìm giao dịch"></div>
- ${btn("Excel (.xlsx)","Download","export","secondary")}</div><div id="exportError" role="status"></div><section class="panel"><div class="bar"><h3>${periodText(month)}</h3><small id="count"></small></div><div id="list"></div></section>`;
- let list=[];
+ ${btn("Excel (.xlsx)","Download","export","secondary")}</div><div id="exportError" role="status"></div><section class="panel"><div class="bar"><h3>${periodText(month)}</h3><small id="count"></small></div><div id="list"></div><div id="txPagination"></div></section>`;
+ let list=[],pageIndex=0;
+ const pageSize=30;
+ const renderPage=()=>{
+  const totalPages=Math.max(1,Math.ceil(list.length/pageSize));pageIndex=Math.min(pageIndex,totalPages-1);
+  const start=pageIndex*pageSize,visible=list.slice(start,start+pageSize);
+  $("list").innerHTML=visible.map(txRow).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
+  $("count").textContent=list.length+" giao dịch";
+  $("txPagination").innerHTML=list.length>pageSize?'<div class="pagination"><button type="button" data-tx-prev '+(pageIndex===0?"disabled":"")+' aria-label="Trang trước">‹</button><span>Trang '+(pageIndex+1)+' / '+totalPages+'</span><button type="button" data-tx-next '+(pageIndex>=totalPages-1?"disabled":"")+' aria-label="Trang sau">›</button></div><small class="paginationMeta">Hiển thị '+(start+1)+'–'+Math.min(start+pageSize,list.length)+' / '+list.length+' giao dịch</small>':(list.length?'<small class="paginationMeta">Hiển thị '+list.length+' giao dịch</small>':"");
+  $("export").disabled=!list.length;
+ };
  const refresh=()=>{
   const text=$("query").value.trim().toLowerCase();
   list=mt.filter(t=>(filter==="all"||t.kind===filter)&&[t.note,catName(t.category_id),t.amount,money(t.amount)].join(" ").toLowerCase().includes(text));
-  $("list").innerHTML=list.map(txRow).join("")||empty(mt.length?"Không tìm thấy giao dịch phù hợp.":"Chưa có giao dịch trong tháng này.");
-  $("count").textContent=list.length+" giao dịch";$("export").disabled=!list.length;
+  pageIndex=0;renderPage();
  };
  $("query").oninput=refresh;
+ $("txPagination").onclick=e=>{if(e.target.closest("[data-tx-prev]"))pageIndex=Math.max(0,pageIndex-1);else if(e.target.closest("[data-tx-next]"))pageIndex++;else return;renderPage()};
  const filters=page.querySelectorAll("[data-filter]");
  filters.forEach(b=>b.onclick=()=>{filter=b.dataset.filter;filters.forEach(i=>i.classList.toggle("on",i===b));refresh()});
  $("export").onclick=()=>{
@@ -653,7 +659,16 @@ async function activityPage(){
   const rows=await check(db.from("activity_logs").select("*").eq("family_id",family.id).order("created_at",{ascending:false}).limit(100));
   const labels={transactions:"Giao dịch",wallets:"Ví tiền",budgets:"Ngân sách",debts:"Công nợ",installment_plans:"Trả góp",recurring_bills:"Hóa đơn định kỳ",savings_goals:"Quỹ tiết kiệm",family_assets:"Tài sản",family_events:"Lịch gia đình",family_members:"Thành viên"};
   const actions={create:"đã thêm",update:"đã chỉnh sửa",delete:"đã xóa"};
-  host.innerHTML="<section class=\"panel\"><div class=\"bar\"><h3>Hoạt động gần đây</h3><small>100 thao tác mới nhất</small></div>"+(rows.length?rows.map(r=>{const who=members.find(m=>m.user_id===r.actor_id)?.display_name||"Thành viên";const when=new Date(r.created_at).toLocaleString("vi-VN",{dateStyle:"short",timeStyle:"short"});return "<div class=\"activityRow\"><span class=\"activityDot\"></span><div><b>"+esc(who)+"</b> "+(actions[r.action]||"đã thao tác")+" <b>"+esc(labels[r.entity_type]||r.entity_type)+"</b><small>"+esc(when)+"</small></div></div>"}).join(""):empty("Chưa có hoạt động được ghi nhận."))+"</section>";
+  let pageIndex=0;const pageSize=30;
+  const renderActivity=()=>{
+   const totalPages=Math.max(1,Math.ceil(rows.length/pageSize));pageIndex=Math.min(pageIndex,totalPages-1);
+   const start=pageIndex*pageSize,visible=rows.slice(start,start+pageSize);
+   const entries=visible.map(r=>{const who=members.find(m=>m.user_id===r.actor_id)?.display_name||"Thành viên";const when=new Date(r.created_at).toLocaleString("vi-VN",{dateStyle:"short",timeStyle:"short"});return "<div class=\"activityRow\"><span class=\"activityDot\"></span><div><b>"+esc(who)+"</b> "+(actions[r.action]||"đã thao tác")+" <b>"+esc(labels[r.entity_type]||r.entity_type)+"</b><small>"+esc(when)+"</small></div></div>"}).join("");
+   const pager=rows.length>pageSize?'<div class="pagination"><button type="button" data-activity-prev '+(pageIndex===0?"disabled":"")+' aria-label="Trang trước">‹</button><span>Trang '+(pageIndex+1)+' / '+totalPages+'</span><button type="button" data-activity-next '+(pageIndex>=totalPages-1?"disabled":"")+' aria-label="Trang sau">›</button></div><small class="paginationMeta">Hiển thị '+(start+1)+'–'+Math.min(start+pageSize,rows.length)+' / '+rows.length+' thao tác</small>':(rows.length?'<small class="paginationMeta">Hiển thị '+rows.length+' thao tác</small>':"");
+   host.innerHTML="<section class=\"panel\"><div class=\"bar\"><h3>Hoạt động gần đây</h3><small>"+rows.length+" thao tác mới nhất</small></div>"+(entries||empty("Chưa có hoạt động được ghi nhận."))+pager+"</section>";
+  };
+  host.onclick=e=>{if(e.target.closest("[data-activity-prev]"))pageIndex=Math.max(0,pageIndex-1);else if(e.target.closest("[data-activity-next]"))pageIndex++;else return;renderActivity()};
+  renderActivity();
  }catch(e){host.innerHTML="<section class=\"panel\">"+empty("Không tải được nhật ký hoạt động: "+(e.message||"Lỗi kết nối"))+"</section>"}
 }
 function calendarPage(){
@@ -786,6 +801,7 @@ function report(vt){
  const year=Number(month.slice(0,4)),m=Number(month.slice(5)),q=Math.ceil(m/3);
  const items=vt.filter(t=>!t.transfer_group_id&&(period==="month"?t.occurred_on?.startsWith(month):t.occurred_on?.startsWith(year+"-")&&(period==="year"||Math.ceil(Number(t.occurred_on.slice(5,7))/3)===q)));
  const income=sum(items,"income"),expense=sum(items,"expense");
+ const currentBalance=visibleWallets().reduce((n,w)=>n+Number(w.opening_balance||0),0)+sum(vt,"income")-sum(vt,"expense");
  const periodStart=period==="month"?month+"-01":period==="quarter"?year+"-"+String((q-1)*3+1).padStart(2,"0")+"-01":year+"-01-01";
  const periodEnd=period==="month"?new Date(year,m,1).toISOString().slice(0,10):period==="quarter"?new Date(year,q*3,1).toISOString().slice(0,10):(year+1)+"-01-01";
  const memberStats=members.map(member=>{
@@ -795,12 +811,6 @@ function report(vt){
  const unassigned=items.filter(t=>!members.some(member=>member.user_id===(t.performed_by_user_id||t.created_by)));
  if(unassigned.length)memberStats.push({id:"unknown",name:"Không xác định",items:unassigned,income:sum(unassigned,"income"),expense:sum(unassigned,"expense")});
  const memberRows=memberStats.map((member,index)=>`<details class="memberReportRow"><summary><span class="memberReportName"><i>${esc((member.name||"T").slice(0,1).toUpperCase())}</i><b>${esc(member.name)}</b><small>${member.items.length} giao dịch</small></span><span class="memberReportTotals"><b class="positive">+${money(member.income)}</b><b class="negative">−${money(member.expense)}</b></span></summary><div class="memberReportDetail">${member.items.length?member.items.map(txRow).join(""):empty("Chưa có giao dịch trong kỳ này.")}</div></details>`).join("");
- const months=Array.from({length:period==="month"?6:period==="quarter"?3:12},(_,i)=>{
-  const d=new Date(year,(period==="month"?m-6:period==="quarter"?q*3-3:0)+i,1),key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
-  const list=vt.filter(t=>t.occurred_on?.startsWith(key));return {key,inc:sum(list,"income"),out:sum(list,"expense")};
- });
- const max=Math.max(1,...months.flatMap(x=>[x.inc,x.out]));
- const chart=`<div class="chart">${months.map(x=>`<button data-month="${x.key}" title="${periodText(x.key)}: Thu ${money(x.inc)}, chi ${money(x.out)}"><div><i style="height:${x.inc/max*100}%"></i><i style="height:${x.out/max*100}%"></i></div><small>${Number(x.key.slice(5))}</small></button>`).join("")}</div>`;
  const opening=visibleWallets().reduce((n,w)=>n+Number(w.opening_balance||0),0)+sum(vt.filter(t=>t.occurred_on&&t.occurred_on<periodStart),"income")-sum(vt.filter(t=>t.occurred_on&&t.occurred_on<periodStart),"expense");
  const closing=opening+income-expense;
  const monthKeys=[];for(let d=new Date(periodStart+"T00:00:00");d.toISOString().slice(0,10)<periodEnd;d.setMonth(d.getMonth()+1))monthKeys.push(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"));
@@ -811,11 +821,12 @@ function report(vt){
  $("page").innerHTML=`<div class="segments period">${["month","quarter","year"].map((v,i)=>`<button data-period="${v}" class="${v===period?"on":""}">${["Tháng","Quý","Năm"][i]}</button>`).join("")}</div>
  <div class="reportExportActions"><button type="button" class="secondary" id="exportReportXlsx">Xuất Excel</button><button type="button" class="secondary" id="printReport">Xuất PDF / In</button></div>
  ${sums(income,expense)}<div class="net"><b>Thu trừ chi</b><strong>${money(income-expense)}</strong></div>
- ${reportPeriodSummary(vt,items,year,periodStart,periodEnd)}
  ${panel("Thu / Chi theo thành viên",`<div class="memberReportLegend"><span>Thành viên</span><span>Thu / Chi</span></div>${memberRows||empty("Chưa có thành viên.")}`)}
  ${panel("Chi tiêu theo danh mục",breakdown(items))}
- ${panel("Thu và chi theo tháng",'<div class="chartKey"><span>Thu</span><span>Chi</span></div>'+chart)}
- ${wealthOverview(visibleWallets(),vt)}`;
+ ${wealthOverview(visibleWallets(),vt)}
+ ${reportPeriodSummary(vt,items,year,periodStart,periodEnd)}
+ ${spendingInsights(vt)}
+ ${cashflowForecast(vt,currentBalance)}`;
 
  $("exportReportXlsx").onclick=()=>{
   try{
@@ -1010,24 +1021,32 @@ function openModal(type,record=null){
   const voiceButton=document.createElement("button");
   voiceButton.type="button";voiceButton.className="secondary";voiceButton.id="voiceEntry";
   voiceButton.textContent="🎙️ Nhập bằng giọng nói";
-  const voiceHint=document.createElement("small");
-  voiceHint.className="voiceHint";
-  voiceHint.textContent="Ví dụ: Chi 50 nghìn tiền ăn trưa. Cherry sẽ điền thử, bạn kiểm tra lại trước khi lưu.";
-  $("note").parentElement.after(voiceButton,voiceHint);
+  $("note").parentElement.after(voiceButton);
   const receiptWrap=document.createElement("section");
   receiptWrap.className="receiptAssist";
-  receiptWrap.innerHTML='<label class="field">Chụp / chọn ảnh hóa đơn<input id="receiptFile" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label><div id="receiptStatus" role="status" aria-live="polite"></div><div id="receiptPreview"></div><button type="button" class="secondary" id="readReceiptBtn">📷 Đọc hóa đơn</button>';
-  voiceHint.after(receiptWrap);
-  const receiptFile=$("receiptFile"),receiptBtn=$("readReceiptBtn");
-  receiptBtn.disabled=true;
-  receiptFile.onchange=()=>{
-   const file=receiptFile.files?.[0];
+  receiptWrap.innerHTML='<div class="receiptHeading"><span class="receiptIcon">▧</span><div><b>Hóa đơn / chứng từ</b><small>Chụp ảnh mới hoặc chọn ảnh có sẵn trong điện thoại</small></div></div><div class="receiptChoices"><button type="button" class="receiptChoice" id="captureReceiptBtn"><span class="receiptChoiceIcon">📷</span><span><b>Chụp hóa đơn</b><small>Dùng máy ảnh</small></span><span class="receiptArrow">›</span></button><button type="button" class="receiptChoice" id="chooseReceiptBtn"><span class="receiptChoiceIcon">▧</span><span><b>Chọn ảnh</b><small>Từ thư viện ảnh</small></span><span class="receiptArrow">›</span></button></div><input id="receiptCameraFile" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden><input id="receiptGalleryFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><div id="receiptPreview" class="receiptPreview" hidden></div><div id="receiptStatus" class="receiptStatus" role="status" aria-live="polite"></div><button type="button" class="primary receiptReadBtn" id="readReceiptBtn" disabled>✦ Đọc thông tin hóa đơn</button>';
+  voiceButton.after(receiptWrap);
+  const cameraFile=$("receiptCameraFile"),galleryFile=$("receiptGalleryFile"),receiptBtn=$("readReceiptBtn");
+  let receiptObjectUrl="";
+  $("captureReceiptBtn").onclick=()=>cameraFile.click();
+  $("chooseReceiptBtn").onclick=()=>galleryFile.click();
+  const setReceiptFile=file=>{
    receiptBtn.disabled=!file;
-   $("receiptPreview").textContent=file?"Đã chọn ảnh: "+file.name:"";
    $("receiptStatus").textContent="";
+   const preview=$("receiptPreview");
+   if(receiptObjectUrl){URL.revokeObjectURL(receiptObjectUrl);receiptObjectUrl="";}
+   if(!file){preview.hidden=true;preview.innerHTML="";return;}
+   receiptObjectUrl=URL.createObjectURL(file);
+   preview.hidden=false;
+   preview.innerHTML='<img alt="Xem trước hóa đơn"><div class="receiptPreviewInfo"><b></b><small>Ảnh đã sẵn sàng để đọc</small></div><button type="button" class="receiptClear" aria-label="Bỏ ảnh đã chọn">×</button>';
+   preview.querySelector("img").src=receiptObjectUrl;
+   preview.querySelector(".receiptPreviewInfo b").textContent=file.name;
+   preview.querySelector(".receiptClear").onclick=()=>{cameraFile.value="";galleryFile.value="";setReceiptFile(null)};
   };
+  cameraFile.onchange=()=>{galleryFile.value="";setReceiptFile(cameraFile.files?.[0]||null)};
+  galleryFile.onchange=()=>{cameraFile.value="";setReceiptFile(galleryFile.files?.[0]||null)};
   receiptBtn.onclick=()=>run("readReceiptBtn",async()=>{
-   const file=receiptFile.files?.[0];if(!file)throw Error("Bạn hãy chụp hoặc chọn ảnh hóa đơn trước.");
+   const file=cameraFile.files?.[0]||galleryFile.files?.[0];if(!file)throw Error("Bạn hãy chụp hoặc chọn ảnh hóa đơn trước.");
    const result=await readReceipt(file,{onStatus:s=>{$("receiptStatus").textContent=s}});
    $("note").value=result.text.slice(0,500);
    if(result.amount)$("amount").value=String(result.amount);

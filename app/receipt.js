@@ -3,7 +3,12 @@ let workerPromise=null;
 async function worker(){
  if(!workerPromise){
   workerPromise=import("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js")
-   .then(mod=>mod.createWorker("vie+eng",1,{logger:()=>{}}))
+   .then(mod=>{
+    const api=mod.default||mod;
+    const createWorker=api.createWorker||mod.createWorker;
+    if(typeof createWorker!=="function")throw Error("Không tải được hàm khởi tạo bộ đọc hóa đơn. Vui lòng thử lại.");
+    return createWorker("vie+eng",1,{logger:()=>{}});
+   })
    .catch(error=>{workerPromise=null;throw error});
  }
  return workerPromise;
