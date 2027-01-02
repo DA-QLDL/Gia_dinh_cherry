@@ -1104,12 +1104,12 @@ function openModal(type,record=null){
  }else if(type==="backup"){
   body.innerHTML='<p>Bản sao lưu chứa dữ liệu sổ gia đình và các lịch sử liên quan. Tệp được tải trực tiếp về thiết bị của bạn, không gửi sang dịch vụ lưu trữ bên thứ ba.</p><section class="panel backupInfo"><b>Gồm có</b><small>Giao dịch, ví, ngân sách, danh mục riêng, công nợ và thanh toán, trả góp, hóa đơn, quỹ tiết kiệm, tài sản, lịch gia đình, thành viên và ảnh đại diện.</small></section>'+btn("Tạo bản sao lưu (.json)","Download","createBackup")+'<div id="backupStatus" class="notice" role="status"></div><p class="muted">Hãy lưu tệp ở nơi an toàn. Chức năng phục hồi sẽ được bật sau khi hoàn tất kiểm tra tương thích và quyền ghi dữ liệu.</p>';
   $("createBackup").onclick=()=>run("createBackup",async()=>{
-   const tables=["family_members","wallets","categories","transactions","budgets","debts","debt_payments","installment_plans","installment_payments","recurring_bills","recurring_bill_payments","savings_goals","savings_goal_entries","family_assets","family_events","cherry_avatars","activity_logs"];
+   const tables=["family_members","wallets","categories","transactions","budgets","debts","debt_payments","installment_plans","installment_payments","recurring_bills","recurring_bill_payments","savings_goals","savings_goal_entries","family_assets","family_events","cherry_avatars","activity_logs","cherry_notifications"];
    const backup={format:"gia-dinh-cherry-backup",version:1,created_at:new Date().toISOString(),family:{id:family.id,name:family.name},data:{}};
    for(const table of tables){
     const rows=[];let offset=0;
     for(;;){
-     let query=db.from(table).select("*").eq("family_id",family.id).order("id",{ascending:true}).range(offset,offset+499);
+     let query=db.from(table).select("*").eq("family_id",family.id).range(offset,offset+499);
      if(table==="categories")query=query.eq("is_default",false);
      const page=await check(query);
      rows.push(...page);if(page.length<500)break;offset+=page.length;
