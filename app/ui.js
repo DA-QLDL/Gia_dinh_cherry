@@ -423,6 +423,26 @@ function processPushLink(){
  openExpenseFromPush();
 }
 
+function spendingInsights(items){
+ const current=month;
+ const shift=(ym,delta)=>{const [y,m]=ym.split("-").map(Number),d=new Date(Date.UTC(y,m-1+delta,1));return d.toISOString().slice(0,7)};
+ const previous=[-1,-2,-3].map(n=>shift(current,n));
+ const expense=items.filter(t=>t.kind==="expense"&&!t.transfer_group_id&&t.occurred_on);
+ const priorMonths=new Set(expense.filter(t=>previous.includes(t.occurred_on.slice(0,7))).map(t=>t.occurred_on.slice(0,7)));
+ if(priorMonths.size<2)return '<section class="panel"><div class="bar"><h3>Phân tích chi tiêu</h3></div><p class="muted">Cherry cần thêm dữ liệu của ít nhất 2 tháng trước để so sánh và nhận diện khoản chi tăng bất thường.</p></section>';
+ const keys=new Set(expense.map(t=>t.category_id||"__other"));
+ const alerts=[];
+ for(const key of keys){
+  const amountFor=ym=>expense.filter(t=>(t.category_id||"__other")===key&&t.occurred_on.startsWith(ym)).reduce((n,t)=>n+Number(t.amount||0),0);
+  const now=amountFor(current),baseline=previous.reduce((n,m)=>n+amountFor(m),0)/3;
+  if(now>0&&baseline>0&&now>=baseline*1.5&&now-baseline>=100000){
+   alerts.push({name:key==="__other"?"Khác":catName(key),now,baseline,delta:now-baseline});
+  }
+ }
+ alerts.sort((a,b)=>b.delta-a.delta);
+ const body=alerts.length?alerts.slice(0,3).map(a=>'<div class="debtRow"><div><b>'+esc(a.name)+'</b><small>Tháng này: '+money(a.now)+' · Trung bình 3 tháng trước: '+money(a.baseline)+'</small></div><strong class="negative">+'+money(a.delta)+'</strong></div>').join(""):'<p class="muted">Chưa phát hiện danh mục nào tăng mạnh so với mức trung bình 3 tháng trước.</p>';
+ return '<section class="panel"><div class="bar"><h3>Phân tích chi tiêu</h3><small>So sánh 3 tháng</small></div>'+body+'<small class="muted">Đây là cảnh báo tham khảo: tăng ít nhất 50% và cao hơn trung bình ít nhất 100.000đ. Không tự kết luận giao dịch sai.</small></section>';
+}
 function appView(){
  const vw=visibleWallets(),vt=visibleTx(),mt=vt.filter(t=>t.occurred_on?.startsWith(month));
  const inc=sum(mt,"income"),out=sum(mt,"expense"),bal=vw.reduce((s,w)=>s+Number(w.opening_balance||0),0)+sum(vt,"income")-sum(vt,"expense");
@@ -453,7 +473,7 @@ function appView(){
   page.innerHTML=`<section class="hero"><div class="house"></div><div class="balance"><div><small>Tổng số dư</small><strong id="balance"></strong></div><button class="round" id="eye"></button></div></section>
   ${sums(inc,out,now)}
   <div class="net homeNet"><b>Thu trừ chi trong ${now}</b><strong class="${inc>=out?"positive":"negative"}">${money(inc-out)}</strong></div>
-  
+  ${spendingInsights(vt)}
   <div class="shortcuts">${[nav[1],nav[3],nav[2],nav[4]].map(n=>quick(n)).join("")}</div>
   <div class="homeGrid">${panel("Chi tiêu theo danh mục",breakdown(mt,true),"reports")}${panel("Giao dịch gần đây",mt.slice(0,5).map(txRow).join("")||empty("Chưa có giao dịch trong tháng này."),"transactions")}</div>`;
   const showBalance=()=>{$("balance").textContent=hidden?"••••••••":money(bal);$("eye").innerHTML=I(hidden?"EyeOff":"Eye");$("eye").setAttribute("aria-label",hidden?"Hiện số dư":"Ẩn số dư")};
@@ -565,13 +585,20 @@ function billPage(){
  root.querySelectorAll("[data-finance-menu=\"bill\"]").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();const item=active.find(x=>String(x.id)===b.dataset.financeId);if(item)openModal("billActions",item)});
 }
 async function syncBillNotifications(){
- const due=bills.filter(b=>b.active&&b.next_due_date<=new Date(Date.now()+7*86400000).toLocaleDateString("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"})&&(b.scope==="family"||b.user_id===session.user.id));
- for(const b of due){
+ const horizon=new Date(Date.now()+7*86400000).toLocaleDateString("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"});
+ const dueBills=bills.filter(b=>b.active&&b.next_due_date<=horizon&&(b.scope==="family"||b.user_id===session.user.id));
+ const duePlans=installments.filter(p=>p.status==="open"&&Number(p.paid_installments)<Number(p.total_installments)&&p.next_due_date&&p.next_due_date<=horizon&&(p.scope==="family"||p.user_id===session.user.id));
+ for(const b of dueBills){
   const overdue=b.next_due_date<today();
-  const {error}=await db.from("cherry_notifications").upsert({family_id:family.id,user_id:session.user.id,type:"bill",title:overdue?"Hóa đơn đã quá hạn":"Hóa đơn sắp đến hạn",body:b.title+": "+money(b.amount)+" · hạn "+b.next_due_date.split("-").reverse().join("/"),target:"bills",dedupe_key:"bill-"+b.id+"-"+b.next_due_date},{onConflict:"user_id,dedupe_key",ignoreDuplicates:true});
+  const {error}=await db.from("cherry_notifications").upsert({family_id:family.id,user_id:session.user.id,type:"reminder",title:overdue?"Hóa đơn đã quá hạn":"Hóa đơn sắp đến hạn",body:b.title+": "+money(b.amount)+" · hạn "+b.next_due_date.split("-").reverse().join("/"),target:"bills",dedupe_key:"bill-"+b.id+"-"+b.next_due_date},{onConflict:"user_id,dedupe_key",ignoreDuplicates:true});
   if(error)throw error;
  }
- if(due.length){notifications=await check(db.from("cherry_notifications").select("*").eq("family_id",family.id).eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(100));updateBellCount()}
+ for(const p of duePlans){
+  const overdue=p.next_due_date<today();
+  const {error}=await db.from("cherry_notifications").upsert({family_id:family.id,user_id:session.user.id,type:"reminder",title:overdue?"Kỳ trả góp đã quá hạn":"Sắp đến hạn trả góp",body:p.title+": "+money(p.monthly_amount)+" · hạn "+p.next_due_date.split("-").reverse().join("/"),target:"installments",dedupe_key:"installment-"+p.id+"-"+p.next_due_date},{onConflict:"user_id,dedupe_key",ignoreDuplicates:true});
+  if(error)throw error;
+ }
+ if(dueBills.length||duePlans.length){notifications=await check(db.from("cherry_notifications").select("*").eq("family_id",family.id).eq("user_id",session.user.id).order("created_at",{ascending:false}).limit(100));updateBellCount()}
 }
 function savingsPage(){
  const rows=goals.filter(g=>g.scope===scope&&(scope==="family"||g.user_id===session.user.id));
