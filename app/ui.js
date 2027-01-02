@@ -1125,13 +1125,17 @@ function openModal(type,record=null){
   $("restoreFile").onchange=async event=>{
    const file=event.target.files?.[0];if(!file)return;
    if(!owner()){msg("Chỉ chủ gia đình mới được phục hồi dữ liệu.",true);event.target.value="";return;}
-   const confirmed=window.confirm("Phục hồi sẽ thêm hoặc cập nhật các bản ghi trong gia đình này theo tệp đã chọn. Dữ liệu hiện có không tự bị xóa, nhưng các bản ghi trùng mã sẽ được cập nhật. Bạn đã kiểm tra đúng tệp và muốn tiếp tục?");
+   const confirmed=window.confirm("Phục hồi sẽ thêm hoặc cập nhật các bản ghi trong gia đình này theo tệp đã chọn. Dữ liệu hiện có không tự bị xóa, nhưng các bản ghi trùng mã sẽ được cập nhật. Nếu mất kết nối giữa chừng, hãy chạy lại cùng tệp để tiếp tục. Bạn đã kiểm tra đúng tệp và muốn tiếp tục?");
    if(!confirmed){event.target.value="";return;}
    const input=event.target;input.disabled=true;
    try{
     const backup=JSON.parse(await file.text());
     if(backup?.format!=="gia-dinh-cherry-backup"||backup?.version!==1||backup?.family?.id!==family.id||!backup.data||typeof backup.data!=="object")throw Error("Tệp sao lưu không hợp lệ hoặc thuộc gia đình khác.");
     const order=["wallets","categories","transactions","budgets","debts","debt_payments","installment_plans","installment_payments","recurring_bills","recurring_bill_payments","savings_goals","savings_goal_entries","family_assets","family_events","cherry_avatars","cherry_notifications"];
+    for(const table of order){
+     const source=backup.data[table];
+     if(source!==undefined&&(!Array.isArray(source)||source.some(row=>!row||row.family_id!==family.id)))throw Error("Dữ liệu nhóm "+table+" không hợp lệ hoặc không thuộc gia đình này.");
+    }
     let restored=0;
     for(const table of order){
      const source=backup.data[table];if(source===undefined)continue;
