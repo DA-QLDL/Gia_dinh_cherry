@@ -1,4 +1,5 @@
 import {deviceStatus,enablePush,disablePush,testPush} from "./push.js";
+import {attachVoiceInput,parseSpokenTransaction} from "./voice.js";
 import {icon as I} from './icons.js';
 import {makeXlsx} from './excel.js';
 const $=id=>document.getElementById(id);
@@ -911,6 +912,22 @@ function openModal(type,record=null){
   });
   const choose=k=>{kind=k;$("expense").classList.toggle("on",k==="expense");$("income").classList.toggle("on",k==="income");$("category").innerHTML='<option value="">Không phân loại</option>'+categoryOptions(cats.filter(c=>c.kind===k))};
   $("income").onclick=()=>choose("income");$("expense").onclick=()=>choose("expense");choose("expense");
+  const voiceButton=document.createElement("button");
+  voiceButton.type="button";voiceButton.className="secondary";voiceButton.id="voiceEntry";
+  voiceButton.textContent="🎙️ Nhập bằng giọng nói";
+  const voiceHint=document.createElement("small");
+  voiceHint.className="voiceHint";
+  voiceHint.textContent="Ví dụ: Chi 50 nghìn tiền ăn trưa. Cherry sẽ điền thử, bạn kiểm tra lại trước khi lưu.";
+  $("note").parentElement.after(voiceButton,voiceHint);
+  attachVoiceInput({onResult:transcript=>{
+   const parsed=parseSpokenTransaction(transcript);
+   if(parsed.kind)choose(parsed.kind);
+   if(parsed.amount)$("amount").value=String(parsed.amount);
+   $("note").value=transcript;
+   const match=cats.find(c=>c.kind===(parsed.kind||kind)&&transcript.toLocaleLowerCase("vi").includes(c.name.toLocaleLowerCase("vi")));
+   if(match)$("category").value=match.id;
+   msg("Đã nhận: "+transcript+" · Hãy kiểm tra số tiền, loại giao dịch và danh mục trước khi lưu.");
+  }});
   if(!vw.length){$("save").disabled=true;body.insertAdjacentHTML("beforeend",btn("Tạo ví trước","Wallet","firstWallet","secondary"));$("firstWallet").onclick=()=>{modal.close();modal.remove();openModal("wallet")}}
  }else if(type==="editTx"){
   const vw=visibleWallets();
